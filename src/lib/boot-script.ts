@@ -18,12 +18,12 @@ export interface LoadStep {
 export type BootStep = TextStep | LoadStep;
 
 export const LOAD_FILES = [
-  "terreno",
-  "personagens",
-  "habilidades",
-  "inventario",
-  "missoes",
-  "rank.mundial",
+  "terrain",
+  "characters",
+  "skills",
+  "inventory",
+  "quests",
+  "world_rank",
 ] as const;
 
 export const FAILING_PROCESS = "revive.sistem";
