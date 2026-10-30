@@ -12,6 +12,13 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
+import { Route as AuthenticatedAdmRouteImport } from './routes/_authenticated/adm'
+import { Route as AuthenticatedBestiarioRouteImport } from './routes/_authenticated/bestiario'
+import { Route as AuthenticatedJogadoresRouteImport } from './routes/_authenticated/jogadores'
+import { Route as AuthenticatedMissoesRouteImport } from './routes/_authenticated/missoes'
+import { Route as AuthenticatedPartyRouteImport } from './routes/_authenticated/party'
+import { Route as AuthenticatedRankingRouteImport } from './routes/_authenticated/ranking'
+import { Route as AuthenticatedTowerRouteImport } from './routes/_authenticated/tower'
 import { Route as AuthenticatedUsernameRouteImport } from './routes/_authenticated/username'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
@@ -28,6 +35,41 @@ const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAdmRoute = AuthenticatedAdmRouteImport.update({
+  id: '/adm',
+  path: '/adm',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedBestiarioRoute = AuthenticatedBestiarioRouteImport.update({
+  id: '/bestiario',
+  path: '/bestiario',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedJogadoresRoute = AuthenticatedJogadoresRouteImport.update({
+  id: '/jogadores',
+  path: '/jogadores',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedMissoesRoute = AuthenticatedMissoesRouteImport.update({
+  id: '/missoes',
+  path: '/missoes',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedPartyRoute = AuthenticatedPartyRouteImport.update({
+  id: '/party',
+  path: '/party',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedRankingRoute = AuthenticatedRankingRouteImport.update({
+  id: '/ranking',
+  path: '/ranking',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedTowerRoute = AuthenticatedTowerRouteImport.update({
+  id: '/tower',
+  path: '/tower',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedUsernameRoute = AuthenticatedUsernameRouteImport.update({
   id: '/username',
   path: '/username',
@@ -37,10 +79,24 @@ const AuthenticatedUsernameRoute = AuthenticatedUsernameRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
   '/login': typeof LoginRoute
+  '/adm': typeof AuthenticatedAdmRoute
+  '/bestiario': typeof AuthenticatedBestiarioRoute
+  '/jogadores': typeof AuthenticatedJogadoresRoute
+  '/missoes': typeof AuthenticatedMissoesRoute
+  '/party': typeof AuthenticatedPartyRoute
+  '/ranking': typeof AuthenticatedRankingRoute
+  '/tower': typeof AuthenticatedTowerRoute
   '/username': typeof AuthenticatedUsernameRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
+  '/adm': typeof AuthenticatedAdmRoute
+  '/bestiario': typeof AuthenticatedBestiarioRoute
+  '/jogadores': typeof AuthenticatedJogadoresRoute
+  '/missoes': typeof AuthenticatedMissoesRoute
+  '/party': typeof AuthenticatedPartyRoute
+  '/ranking': typeof AuthenticatedRankingRoute
+  '/tower': typeof AuthenticatedTowerRoute
   '/username': typeof AuthenticatedUsernameRoute
   '/': typeof AuthenticatedIndexRoute
 }
@@ -48,18 +104,52 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/login': typeof LoginRoute
+  '/_authenticated/adm': typeof AuthenticatedAdmRoute
+  '/_authenticated/bestiario': typeof AuthenticatedBestiarioRoute
+  '/_authenticated/jogadores': typeof AuthenticatedJogadoresRoute
+  '/_authenticated/missoes': typeof AuthenticatedMissoesRoute
+  '/_authenticated/party': typeof AuthenticatedPartyRoute
+  '/_authenticated/ranking': typeof AuthenticatedRankingRoute
+  '/_authenticated/tower': typeof AuthenticatedTowerRoute
   '/_authenticated/username': typeof AuthenticatedUsernameRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/username'
+  fullPaths:
+    | '/'
+    | '/login'
+    | '/adm'
+    | '/bestiario'
+    | '/jogadores'
+    | '/missoes'
+    | '/party'
+    | '/ranking'
+    | '/tower'
+    | '/username'
   fileRoutesByTo: FileRoutesByTo
-  to: '/login' | '/username' | '/'
+  to:
+    | '/login'
+    | '/adm'
+    | '/bestiario'
+    | '/jogadores'
+    | '/missoes'
+    | '/party'
+    | '/ranking'
+    | '/tower'
+    | '/username'
+    | '/'
   id:
     | '__root__'
     | '/_authenticated'
     | '/login'
+    | '/_authenticated/adm'
+    | '/_authenticated/bestiario'
+    | '/_authenticated/jogadores'
+    | '/_authenticated/missoes'
+    | '/_authenticated/party'
+    | '/_authenticated/ranking'
+    | '/_authenticated/tower'
     | '/_authenticated/username'
     | '/_authenticated/'
   fileRoutesById: FileRoutesById
@@ -92,6 +182,55 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/adm': {
+      id: '/_authenticated/adm'
+      path: '/adm'
+      fullPath: '/adm'
+      preLoaderRoute: typeof AuthenticatedAdmRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/bestiario': {
+      id: '/_authenticated/bestiario'
+      path: '/bestiario'
+      fullPath: '/bestiario'
+      preLoaderRoute: typeof AuthenticatedBestiarioRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/jogadores': {
+      id: '/_authenticated/jogadores'
+      path: '/jogadores'
+      fullPath: '/jogadores'
+      preLoaderRoute: typeof AuthenticatedJogadoresRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/missoes': {
+      id: '/_authenticated/missoes'
+      path: '/missoes'
+      fullPath: '/missoes'
+      preLoaderRoute: typeof AuthenticatedMissoesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/party': {
+      id: '/_authenticated/party'
+      path: '/party'
+      fullPath: '/party'
+      preLoaderRoute: typeof AuthenticatedPartyRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/ranking': {
+      id: '/_authenticated/ranking'
+      path: '/ranking'
+      fullPath: '/ranking'
+      preLoaderRoute: typeof AuthenticatedRankingRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/tower': {
+      id: '/_authenticated/tower'
+      path: '/tower'
+      fullPath: '/tower'
+      preLoaderRoute: typeof AuthenticatedTowerRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/username': {
       id: '/_authenticated/username'
       path: '/username'
@@ -103,11 +242,25 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAdmRoute: typeof AuthenticatedAdmRoute
+  AuthenticatedBestiarioRoute: typeof AuthenticatedBestiarioRoute
+  AuthenticatedJogadoresRoute: typeof AuthenticatedJogadoresRoute
+  AuthenticatedMissoesRoute: typeof AuthenticatedMissoesRoute
+  AuthenticatedPartyRoute: typeof AuthenticatedPartyRoute
+  AuthenticatedRankingRoute: typeof AuthenticatedRankingRoute
+  AuthenticatedTowerRoute: typeof AuthenticatedTowerRoute
   AuthenticatedUsernameRoute: typeof AuthenticatedUsernameRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAdmRoute: AuthenticatedAdmRoute,
+  AuthenticatedBestiarioRoute: AuthenticatedBestiarioRoute,
+  AuthenticatedJogadoresRoute: AuthenticatedJogadoresRoute,
+  AuthenticatedMissoesRoute: AuthenticatedMissoesRoute,
+  AuthenticatedPartyRoute: AuthenticatedPartyRoute,
+  AuthenticatedRankingRoute: AuthenticatedRankingRoute,
+  AuthenticatedTowerRoute: AuthenticatedTowerRoute,
   AuthenticatedUsernameRoute: AuthenticatedUsernameRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
 }
