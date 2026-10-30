@@ -170,7 +170,15 @@ export function BootSequence({ mode, onDone, canSkip }: { mode: BootMode; onDone
           </div>
         </div>
       )}
+      {anomaly && (
+        <div className="pointer-events-none fixed inset-0 z-[55] flex items-center justify-center bg-term-bg">
+          <span className="anomaly-flash px-4 text-center font-mono text-sm tracking-[0.35em] text-term-text sm:text-2xl">
+            {ANOMALY_TEXT}
+          </span>
+        </div>
+      )}
       {canSkip && (<button
+
         onClick={() => {
           setPhase("done");
           doneRef.current();

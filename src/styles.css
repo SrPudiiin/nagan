@@ -207,8 +207,9 @@
 .fade-out { animation: fadeout 0.9s ease-in forwards; }
 .bar-fill { animation: bar 2.6s ease-in-out forwards; }
 @media (prefers-reduced-motion: reduce) {
-  .glitch, .term-collapse, .bar-fill, .fade-in { animation-duration: 0.01ms; }
+  .glitch, .term-collapse, .bar-fill, .fade-in, .anomaly-flash { animation-duration: 0.01ms; }
 }
+
 
 /* Player's world interface: translucent modules over a persistent world. */
 .player-stage { position: relative; isolation: isolate; background: var(--background); }
