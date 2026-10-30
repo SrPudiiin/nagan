@@ -30,6 +30,16 @@ function LoginPage() {
     });
   }, [navigate]);
 
+  async function signInGoogle() {
+    setBusy(true);
+    const result = await lovable.auth.signInWithOAuth("google", {
+      redirect_uri: window.location.origin,
+    });
+    if (result.redirected) return; // browser goes to Google
+    setBusy(false);
+    if (result.error) toast.error("Falha no acesso com Google.");
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
