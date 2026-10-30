@@ -17,4 +17,10 @@ describe("boot script", () => {
   it("percent never exceeds 100", () => {
     expect(nextPercent(98, () => 0.99)).toBe(100);
   });
+  it("flashes the subliminal anomaly with the exact leet wording", () => {
+    expect(ANOMALY_TEXT).toBe("D0 YOU W4NN4 PL4Y?");
+    expect(ANOMALY_FLASH_MS).toBeGreaterThan(0);
+    expect(ANOMALY_FLASH_MS).toBeLessThan(200);
+  });
 });
+
