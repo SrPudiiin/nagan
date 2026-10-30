@@ -11,6 +11,8 @@ export const Route = createFileRoute("/login")({
       { name: "description", content: "Conecte-se ao Player System e entre no universo do RPG Player." },
       { property: "og:title", content: "Acesso ao Sistema — Player" },
       { property: "og:description", content: "Conecte-se ao Player System e entre no universo do RPG Player." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: LoginPage,

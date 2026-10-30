@@ -10,6 +10,8 @@ export const Route = createFileRoute("/_authenticated/username")({
       { name: "description", content: "Escolha seu nome de Jogador no Player System." },
       { property: "og:title", content: "Registro de Jogador — Player" },
       { property: "og:description", content: "Escolha seu nome de Jogador no Player System." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: UsernamePage,

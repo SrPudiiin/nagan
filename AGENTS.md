@@ -12,3 +12,6 @@
 ## Project rules
 - Signed-in pages live under `src/routes/_authenticated/` (client-only gate redirecting to `/login`); `/` is the gated home, so never add `src/routes/index.tsx`. Why: the session lives in browser storage.
 - The opening sequence text and process order live in `src/lib/boot-script.ts`, with tests; the UI only plays it. Why: keeps the narrative script editable and testable.
+- RPG entities share a typed `player_records` registry, with Party membership stored as character references. Why: keeps visibility, ranking and future categories consistent without duplicate sheets.
+- Temporary admin privileges live in a backend-only-writable `user_roles` record with an expiry; all private reads and writes enforce RLS. Why: password unlocking must never rely on browser permissions.
+- Authenticated server functions provide RPG queries and changes; use the existing bearer middleware and query cache. Why: preserves the established login and protects every callable endpoint.
