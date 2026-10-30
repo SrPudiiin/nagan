@@ -22,7 +22,7 @@ const corrupt = (s: string, p = 0.25) =>
 function AnomalyFlash() {
   const [frame, setFrame] = useState(ANOMALY_TEXT);
   useEffect(() => {
-    const id = setInterval(() => setFrame(corrupt(ANOMALY_TEXT, 0.4)), 70);
+    const id = setInterval(() => setFrame(corrupt(ANOMALY_TEXT, 0.45)), 60);
     return () => clearInterval(id);
   }, []);
   const layer =
@@ -33,12 +33,13 @@ function AnomalyFlash() {
         <span className="anomaly-tear relative block px-4 text-center font-mono text-sm tracking-[0.35em] text-term-text sm:text-2xl">
           {frame}
         </span>
-        <span aria-hidden className={`${layer} anomaly-shift-a text-sys-glow/45`}>
+        <span aria-hidden className={`${layer} anomaly-shift-a text-sys-glow/75`}>
           {frame}
         </span>
-        <span aria-hidden className={`${layer} anomaly-shift-b text-term-fail/40`}>
+        <span aria-hidden className={`${layer} anomaly-shift-b text-term-fail/65`}>
           {frame}
         </span>
+
       </div>
     </div>
   );
