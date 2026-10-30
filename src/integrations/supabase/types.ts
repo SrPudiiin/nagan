@@ -14,6 +14,120 @@ export type Database = {
   }
   public: {
     Tables: {
+      player_admin_attempts: {
+        Row: {
+          attempts: number
+          user_id: string
+          window_started: string
+        }
+        Insert: {
+          attempts?: number
+          user_id: string
+          window_started?: string
+        }
+        Update: {
+          attempts?: number
+          user_id?: string
+          window_started?: string
+        }
+        Relationships: []
+      }
+      player_party_members: {
+        Row: {
+          character_id: string
+          id: string
+          party_id: string
+        }
+        Insert: {
+          character_id: string
+          id?: string
+          party_id: string
+        }
+        Update: {
+          character_id?: string
+          id?: string
+          party_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_party_members_character_id_fkey"
+            columns: ["character_id"]
+            isOneToOne: false
+            referencedRelation: "player_records"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "player_party_members_party_id_fkey"
+            columns: ["party_id"]
+            isOneToOne: false
+            referencedRelation: "player_records"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      player_records: {
+        Row: {
+          additional_info: string
+          category: string
+          created_at: string
+          description: string
+          floor_number: number | null
+          hp_current: number
+          hp_max: number
+          id: string
+          karma: number
+          kind: string
+          mana_current: number
+          mana_max: number
+          manual_rank: number | null
+          name: string
+          owner_id: string | null
+          rewards: string
+          status: string
+          visibility: string
+        }
+        Insert: {
+          additional_info?: string
+          category?: string
+          created_at?: string
+          description?: string
+          floor_number?: number | null
+          hp_current?: number
+          hp_max?: number
+          id?: string
+          karma?: number
+          kind: string
+          mana_current?: number
+          mana_max?: number
+          manual_rank?: number | null
+          name: string
+          owner_id?: string | null
+          rewards?: string
+          status?: string
+          visibility?: string
+        }
+        Update: {
+          additional_info?: string
+          category?: string
+          created_at?: string
+          description?: string
+          floor_number?: number | null
+          hp_current?: number
+          hp_max?: number
+          id?: string
+          karma?: number
+          kind?: string
+          mana_current?: number
+          mana_max?: number
+          manual_rank?: number | null
+          name?: string
+          owner_id?: string | null
+          rewards?: string
+          status?: string
+          visibility?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           created_at: string
@@ -32,11 +146,37 @@ export type Database = {
         }
         Relationships: []
       }
+      user_roles: {
+        Row: {
+          expires_at: string
+          id: string
+          role: string
+          user_id: string
+        }
+        Insert: {
+          expires_at?: string
+          id?: string
+          role?: string
+          user_id: string
+        }
+        Update: {
+          expires_at?: string
+          id?: string
+          role?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      consume_player_admin_attempt: {
+        Args: { _user_id: string }
+        Returns: boolean
+      }
+      has_player_admin: { Args: never; Returns: boolean }
       username_available: { Args: { _name: string }; Returns: boolean }
     }
     Enums: {
