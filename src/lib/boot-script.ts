@@ -18,12 +18,12 @@ export interface LoadStep {
 export type BootStep = TextStep | LoadStep;
 
 export const LOAD_FILES = [
-  "terreno",
-  "personagens",
-  "habilidades",
-  "inventario",
-  "missoes",
-  "rank.mundial",
+  "terrain",
+  "characters",
+  "skills",
+  "inventory",
+  "quests",
+  "world_rank",
 ] as const;
 
 export const FAILING_PROCESS = "revive.sistem";
@@ -49,7 +49,7 @@ export const BOOT_SCRIPT: BootStep[] = [
   { kind: "text", text: "[WARNING] Continuing initialization...", tone: "warn", pause: 900 },
 ];
 
-/** Dotted label like "terreno ................" padded to a fixed width. */
+/** Dotted label like "terrain ................" padded to a fixed width. */
 export function loadLabel(name: string, width = 24): string {
   const dots = Math.max(3, width - name.length);
   return `[loading] ${name} ${".".repeat(dots)}`;
