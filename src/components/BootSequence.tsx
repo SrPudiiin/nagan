@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BOOT_SCRIPT, loadLabel, nextPercent, type LineTone } from "@/lib/boot-script";
+import { ANOMALY_FLASH_MS, ANOMALY_TEXT, BOOT_SCRIPT, loadLabel, nextPercent, type LineTone } from "@/lib/boot-script";
 
 type Line = { text: string; tone: LineTone; suffix?: string; suffixTone?: LineTone };
 type Phase = "cmd" | "glitch" | "collapse" | "blue" | "fadeout" | "done";
@@ -22,6 +22,8 @@ export function BootSequence({ mode, onDone, canSkip }: { mode: BootMode; onDone
   const [lines, setLines] = useState<Line[]>([]);
   const [phase, setPhase] = useState<Phase>(mode === "full" ? "cmd" : "blue");
   const [welcome, setWelcome] = useState({ a: "", b: "" });
+  const [anomaly, setAnomaly] = useState(false);
+
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -78,7 +80,11 @@ export function BootSequence({ mode, onDone, canSkip }: { mode: BootMode; onDone
       if (!alive()) return;
       setPhase("collapse");
       await sleep(300);
+      setAnomaly(true);
+      await sleep(ANOMALY_FLASH_MS);
+      setAnomaly(false);
     }
+
 
     async function runBlue() {
       if (!alive()) return;
@@ -164,7 +170,15 @@ export function BootSequence({ mode, onDone, canSkip }: { mode: BootMode; onDone
           </div>
         </div>
       )}
+      {anomaly && (
+        <div className="pointer-events-none fixed inset-0 z-[55] flex items-center justify-center bg-term-bg">
+          <span className="anomaly-flash px-4 text-center font-mono text-sm tracking-[0.35em] text-term-text sm:text-2xl">
+            {ANOMALY_TEXT}
+          </span>
+        </div>
+      )}
       {canSkip && (<button
+
         onClick={() => {
           setPhase("done");
           doneRef.current();
