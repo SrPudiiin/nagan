@@ -21,7 +21,7 @@ export const Route = createFileRoute("/_authenticated/")({
   pendingMs: 150,
   pendingComponent: () => (
     <div className="fixed inset-0 flex items-center justify-center bg-term-bg font-mono text-sm text-term-dim">
-      [BOOT] Loading world data<span className="blink">_</span>
+      [BOOT] Loading world data<span className="cursor">_</span>
     </div>
   ),
   component: Home,
