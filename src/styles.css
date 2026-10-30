@@ -192,13 +192,38 @@
 @keyframes bar { from { width: 0; } to { width: 100%; } }
 @keyframes collapse { 0% { transform: scaleY(1); } 60% { transform: scaleY(0.01) scaleX(1); } 100% { transform: scaleY(0.01) scaleX(0); opacity: 0; } }
 @keyframes anomaly {
-  0%, 100% { opacity: 0; transform: scale(1); }
-  12% { opacity: 0.22; transform: scale(1.004); }
-  30% { opacity: 0.06; transform: scale(0.998); }
-  55% { opacity: 0.16; transform: scale(1.002); }
-  78% { opacity: 0.04; transform: scale(1); }
+  0%, 100% { opacity: 0; }
+  4% { opacity: 0.30; }
+  11% { opacity: 0.07; }
+  19% { opacity: 0.26; }
+  27% { opacity: 0.05; }
+  38% { opacity: 0.32; }
+  47% { opacity: 0.10; }
+  58% { opacity: 0.24; }
+  67% { opacity: 0.06; }
+  79% { opacity: 0.28; }
+  90% { opacity: 0.09; }
 }
-.anomaly-flash { animation: anomaly 0.11s steps(2) both; }
+.anomaly-flash { animation: anomaly 2s steps(2) both; }
+@keyframes anomaly-shift {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-3px, 1px); }
+  40% { transform: translate(3px, -1px); }
+  60% { transform: translate(-2px, -1px); }
+  80% { transform: translate(2px, 1px); }
+}
+.anomaly-shift-a { animation: anomaly-shift 0.32s steps(1) infinite; }
+.anomaly-shift-b { animation: anomaly-shift 0.27s steps(1) infinite reverse; }
+@keyframes anomaly-tear {
+  0%, 100% { clip-path: inset(0 0 0 0); transform: translate(0); }
+  15% { clip-path: inset(38% 0 42% 0); transform: translate(-3px); }
+  32% { clip-path: inset(0 0 0 0); transform: translate(2px); }
+  48% { clip-path: inset(62% 0 14% 0); transform: translate(-2px); }
+  64% { clip-path: inset(0 0 0 0); transform: translate(0); }
+  80% { clip-path: inset(16% 0 68% 0); transform: translate(3px); }
+}
+.anomaly-tear { animation: anomaly-tear 0.5s steps(1) infinite; }
+
 
 .cursor { animation: blink 1s steps(1) infinite; }
 .glitch { animation: glitch 0.25s steps(2) infinite; }
