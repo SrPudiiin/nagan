@@ -35,7 +35,7 @@ function LoginPage() {
     if (mode === "in") {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       setBusy(false);
-      if (error) return toast.error("Acesso negado: " + error.message);
+      if (error) return void toast.error("Acesso negado: " + error.message);
       navigate({ to: "/", replace: true });
     } else {
       const { error } = await supabase.auth.signUp({
@@ -44,8 +44,9 @@ function LoginPage() {
         options: { emailRedirectTo: window.location.origin },
       });
       setBusy(false);
-      if (error) return toast.error("Falha no registro: " + error.message);
+      if (error) return void toast.error("Falha no registro: " + error.message);
       setSent(true);
+      return;
     }
   }
 

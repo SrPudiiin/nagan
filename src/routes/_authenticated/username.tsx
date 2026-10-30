@@ -24,17 +24,17 @@ function UsernamePage() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!/^[A-Za-z0-9_]{3,20}$/.test(name)) {
-      return toast.error("Use 3 a 20 caracteres: letras, números ou _");
+      return void toast.error("Use 3 a 20 caracteres: letras, números ou _");
     }
     setBusy(true);
     const { data: free } = await supabase.rpc("username_available", { _name: name });
     if (!free) {
       setBusy(false);
-      return toast.error("Esse nome já pertence a outro Jogador.");
+      return void toast.error("Esse nome já pertence a outro Jogador.");
     }
     const { error } = await supabase.from("profiles").upsert({ id: user.id, username: name });
     setBusy(false);
-    if (error) return toast.error("Não foi possível registrar: " + error.message);
+    if (error) return void toast.error("Não foi possível registrar: " + error.message);
     navigate({ to: "/", replace: true });
   }
 
