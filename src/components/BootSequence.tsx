@@ -18,7 +18,7 @@ const CORRUPT = "▓▒░#@%&$!?/\\|<>";
 const corrupt = (s: string) =>
   s.split("").map((c) => (c !== " " && Math.random() < 0.25 ? CORRUPT[Math.floor(Math.random() * CORRUPT.length)] : c)).join("");
 
-export function BootSequence({ mode, onDone }: { mode: BootMode; onDone: () => void }) {
+export function BootSequence({ mode, onDone, canSkip }: { mode: BootMode; onDone: () => void; canSkip: boolean }) {
   const [lines, setLines] = useState<Line[]>([]);
   const [phase, setPhase] = useState<Phase>(mode === "full" ? "cmd" : "blue");
   const [welcome, setWelcome] = useState({ a: "", b: "" });
@@ -164,7 +164,7 @@ export function BootSequence({ mode, onDone }: { mode: BootMode; onDone: () => v
           </div>
         </div>
       )}
-      <button
+      {canSkip && (<button
         onClick={() => {
           setPhase("done");
           doneRef.current();
@@ -172,7 +172,7 @@ export function BootSequence({ mode, onDone }: { mode: BootMode; onDone: () => v
         className="fixed bottom-4 right-4 z-[60] border border-term-dim/40 px-3 py-1 font-mono text-xs text-term-dim hover:text-term-text"
       >
         SKIP ▸▸
-      </button>
+      </button>)}
     </div>
   );
 }
