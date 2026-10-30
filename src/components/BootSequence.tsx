@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ANOMALY_FLASH_MS, ANOMALY_TEXT, BOOT_SCRIPT, loadLabel, nextPercent, type LineTone } from "@/lib/boot-script";
+import { ANOMALY_FLASH_MS, ANOMALY_TEXT, BOOT_SCRIPT, loadLabel, nextPercent, shouldShowAnomaly, type LineTone } from "@/lib/boot-script";
 
 type Line = { text: string; tone: LineTone; suffix?: string; suffixTone?: LineTone };
 type Phase = "cmd" | "glitch" | "collapse" | "blue" | "fadeout" | "done";
@@ -15,8 +15,35 @@ const toneClass: Record<LineTone, string> = {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const CORRUPT = "▓▒░#@%&$!?/\\|<>";
-const corrupt = (s: string) =>
-  s.split("").map((c) => (c !== " " && Math.random() < 0.25 ? CORRUPT[Math.floor(Math.random() * CORRUPT.length)] : c)).join("");
+const corrupt = (s: string, p = 0.25) =>
+  s.split("").map((c) => (c !== " " && Math.random() < p ? CORRUPT[Math.floor(Math.random() * CORRUPT.length)] : c)).join("");
+
+/** Rare corrupted line that flickers over black while the terminal is gone. */
+function AnomalyFlash() {
+  const [frame, setFrame] = useState(ANOMALY_TEXT);
+  useEffect(() => {
+    const id = setInterval(() => setFrame(corrupt(ANOMALY_TEXT, 0.4)), 70);
+    return () => clearInterval(id);
+  }, []);
+  const layer =
+    "absolute inset-0 flex items-center justify-center px-4 text-center font-mono text-sm tracking-[0.35em] sm:text-2xl";
+  return (
+    <div className="pointer-events-none fixed inset-0 z-[55] flex items-center justify-center overflow-hidden bg-term-bg">
+      <div className="anomaly-flash relative inline-block" style={{ animationDuration: `${ANOMALY_FLASH_MS}ms` }}>
+        <span className="anomaly-tear relative block px-4 text-center font-mono text-sm tracking-[0.35em] text-term-text sm:text-2xl">
+          {frame}
+        </span>
+        <span aria-hidden className={`${layer} anomaly-shift-a text-sys-glow/45`}>
+          {frame}
+        </span>
+        <span aria-hidden className={`${layer} anomaly-shift-b text-term-fail/40`}>
+          {frame}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 
 export function BootSequence({ mode, onDone, canSkip }: { mode: BootMode; onDone: () => void; canSkip: boolean }) {
   const [lines, setLines] = useState<Line[]>([]);
@@ -80,10 +107,13 @@ export function BootSequence({ mode, onDone, canSkip }: { mode: BootMode; onDone
       if (!alive()) return;
       setPhase("collapse");
       await sleep(300);
-      setAnomaly(true);
-      await sleep(ANOMALY_FLASH_MS);
-      setAnomaly(false);
+      if (shouldShowAnomaly()) {
+        setAnomaly(true);
+        await sleep(ANOMALY_FLASH_MS);
+        setAnomaly(false);
+      }
     }
+
 
 
     async function runBlue() {
@@ -170,13 +200,8 @@ export function BootSequence({ mode, onDone, canSkip }: { mode: BootMode; onDone
           </div>
         </div>
       )}
-      {anomaly && (
-        <div className="pointer-events-none fixed inset-0 z-[55] flex items-center justify-center bg-term-bg">
-          <span className="anomaly-flash px-4 text-center font-mono text-sm tracking-[0.35em] text-term-text sm:text-2xl">
-            {ANOMALY_TEXT}
-          </span>
-        </div>
-      )}
+      {anomaly && <AnomalyFlash />}
+
       {canSkip && (<button
 
         onClick={() => {
