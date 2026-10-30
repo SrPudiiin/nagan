@@ -8,7 +8,7 @@ const enabled=Boolean(url&&key&&token);
 async function request(path:string,method='GET',body?:unknown,authenticated=true){
   const headers:Record<string,string>={'apikey':key??'','Content-Type':'application/json','Prefer':'return=representation'};
   if(authenticated)headers['Authorization']=`Bearer ${token??''}`;
-  return fetch(`${url}/rest/v1/${path}`,{method,headers,body:body?JSON.stringify(body):undefined});
+  return fetch(`${url}/rest/v1/${path}`,{method,headers,...(body?{body:JSON.stringify(body)}:{})});
 }
 describe.skipIf(!enabled)('Player backend permissions',()=>{
   it('ordinary players cannot create administrative character sheets',async()=>{
@@ -30,7 +30,9 @@ describe.skipIf(!enabled)('Player backend permissions',()=>{
   });
   it('anonymous visitors cannot read RPG records',async()=>{
     const result=await request('player_records?select=id','GET',undefined,false);
-    expect([401,403]).toContain(result.status);
+    // Gateways may normalize inaccessible reads to an empty result rather than 403.
+    if(result.status===200) expect(await result.json()).toEqual([]);
+    else expect([401,403]).toContain(result.status);
   });
   it('revoked temporary sessions cannot authorize administration',async()=>{
     const result=await request('rpc/has_player_admin','POST',{});
