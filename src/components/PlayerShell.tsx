@@ -53,7 +53,7 @@ export function MainMenu({username, counts, bootControls}:{username:string;count
       <h1 className="text-5xl font-light leading-none sm:text-6xl">PLAYER<span className="block font-semibold text-primary">SYSTEM</span></h1>
       <p className="mt-5 text-base text-foreground/80">Bem-vindo de volta, <span className="text-primary">{username}.</span></p>
       <p className="mt-1 text-sm text-muted-foreground">O mundo continua além do que você conhece.</p>
-      <div className="mt-7 flex flex-wrap items-center gap-5"><span className="flex items-center gap-2 border-l-2 border-term-ok pl-3 font-mono text-[10px] text-term-ok">SISTEMA ONLINE</span><span className="font-mono text-[10px] text-muted-foreground">{String(counts.character ?? 0).padStart(2,'0')} PLAYERS REGISTRADOS</span></div>
+      <div className="mt-7 flex flex-wrap items-center gap-5"><span className="flex items-center gap-2 border-l-2 border-term-ok pl-3 font-mono text-[10px] text-term-ok">SISTEMA ONLINE</span><span className="font-mono text-[10px] text-muted-foreground">{String(counts['character'] ?? 0).padStart(2,'0')} PLAYERS REGISTRADOS</span></div>
       <div className="world-coordinate hidden font-mono text-[9px] text-primary/70 lg:block">WORLD ARCHIVE<br/><span className="text-foreground/60">TOWER // CONNECTION ACTIVE</span></div>
     </section>
     <div className="mb-5 mt-6 flex flex-wrap items-center justify-between gap-3"><h2 className="flex items-center gap-3 text-sm font-semibold"><span className="h-3 w-1 bg-primary"/> SELECIONE UM DESTINO <span className="font-mono text-[9px] font-normal text-muted-foreground">/ 07 MÓDULOS</span></h2>{bootControls}</div>

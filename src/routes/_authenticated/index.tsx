@@ -1,4 +1,4 @@
-import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { BootSequence, type BootMode } from "@/components/BootSequence";
 import { supabase } from "@/integrations/supabase/client";
