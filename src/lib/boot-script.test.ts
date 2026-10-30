@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ANOMALY_FLASH_MS, ANOMALY_TEXT, BOOT_SCRIPT, FAILING_PROCESS, nextPercent } from "./boot-script";
+import { ANOMALY_CHANCE, ANOMALY_FLASH_MS, ANOMALY_TEXT, BOOT_SCRIPT, FAILING_PROCESS, nextPercent, shouldShowAnomaly } from "./boot-script";
 
 const loads = BOOT_SCRIPT.filter((s) => s.kind === "load");
 
@@ -17,10 +17,16 @@ describe("boot script", () => {
   it("percent never exceeds 100", () => {
     expect(nextPercent(98, () => 0.99)).toBe(100);
   });
-  it("flashes the subliminal anomaly with the exact leet wording", () => {
+  it("glitches the anomaly with the exact leet wording for 2 seconds", () => {
     expect(ANOMALY_TEXT).toBe("D0 YOU W4NN4 PL4Y?");
-    expect(ANOMALY_FLASH_MS).toBeGreaterThan(0);
-    expect(ANOMALY_FLASH_MS).toBeLessThan(200);
+    expect(ANOMALY_FLASH_MS).toBe(2000);
+  });
+  it("shows the anomaly only on a small share of boots", () => {
+    expect(shouldShowAnomaly(() => 0)).toBe(true);
+    expect(shouldShowAnomaly(() => ANOMALY_CHANCE)).toBe(false);
+    expect(ANOMALY_CHANCE).toBeGreaterThan(0);
+    expect(ANOMALY_CHANCE).toBeLessThanOrEqual(0.2);
   });
 });
+
 

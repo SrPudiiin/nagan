@@ -28,10 +28,18 @@ export const LOAD_FILES = [
 
 export const FAILING_PROCESS = "revive.sistem";
 
-/** Subliminal line flashed on black during the CMD -> welcome transition. */
+/** Subliminal line glitched onto black during the CMD -> welcome transition. */
 export const ANOMALY_TEXT = "D0 YOU W4NN4 PL4Y?";
-/** How long that flash stays on screen, ms. Keep it barely perceptible. */
-export const ANOMALY_FLASH_MS = 110;
+/** How long that glitch stays on screen, ms. */
+export const ANOMALY_FLASH_MS = 2000;
+/** Small chance the anomaly shows up at all on a given boot (0..1). */
+export const ANOMALY_CHANCE = 0.18;
+
+/** Roll whether the anomaly appears this boot. */
+export function shouldShowAnomaly(rand: () => number = Math.random): boolean {
+  return rand() < ANOMALY_CHANCE;
+}
+
 
 
 export const BOOT_SCRIPT: BootStep[] = [
