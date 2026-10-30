@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { lovable } from "@/integrations/lovable";
 
 export const Route = createFileRoute("/login")({
   head: () => ({
@@ -28,6 +29,16 @@ function LoginPage() {
       if (data.user) navigate({ to: "/", replace: true });
     });
   }, [navigate]);
+
+  async function signInGoogle() {
+    setBusy(true);
+    const result = await lovable.auth.signInWithOAuth("google", {
+      redirect_uri: window.location.origin,
+    });
+    if (result.redirected) return; // browser goes to Google
+    setBusy(false);
+    if (result.error) toast.error("Falha no acesso com Google.");
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -89,9 +100,21 @@ function LoginPage() {
               </button>
             </form>
           )}
+          <div className="mt-5 flex items-center gap-2 text-[10px] text-term-dim">
+            <span className="h-px flex-1 bg-term-dim/30" />
+            OU
+            <span className="h-px flex-1 bg-term-dim/30" />
+          </div>
+          <button
+            onClick={signInGoogle}
+            disabled={busy}
+            className="mt-4 w-full border border-term-dim/40 py-2 text-sm text-term-text hover:border-term-ok hover:text-term-ok disabled:opacity-50"
+          >
+            {busy ? "conectando..." : "> ENTRAR COM GOOGLE"}
+          </button>
           <button
             onClick={() => { setMode(mode === "in" ? "up" : "in"); setSent(false); }}
-            className="mt-5 text-xs text-term-dim underline hover:text-term-text"
+            className="mt-4 text-xs text-term-dim underline hover:text-term-text"
           >
             {mode === "in" ? "Não tem conta? Criar conta" : "Já tem conta? Entrar"}
           </button>
