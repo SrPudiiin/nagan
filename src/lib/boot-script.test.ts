@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOOT_SCRIPT, FAILING_PROCESS, nextPercent } from "./boot-script";
+import { ANOMALY_FLASH_MS, ANOMALY_TEXT, BOOT_SCRIPT, FAILING_PROCESS, nextPercent } from "./boot-script";
 
 const loads = BOOT_SCRIPT.filter((s) => s.kind === "load");
 

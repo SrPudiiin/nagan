@@ -28,6 +28,12 @@ export const LOAD_FILES = [
 
 export const FAILING_PROCESS = "revive.sistem";
 
+/** Subliminal line flashed on black during the CMD -> welcome transition. */
+export const ANOMALY_TEXT = "D0 YOU W4NN4 PL4Y?";
+/** How long that flash stays on screen, ms. Keep it barely perceptible. */
+export const ANOMALY_FLASH_MS = 110;
+
+
 export const BOOT_SCRIPT: BootStep[] = [
   { kind: "text", text: "Microsoft Windows [Version 10.0.19045.4046]", tone: "text" },
   { kind: "text", text: "(c) Microsoft Corporation. All rights reserved.", tone: "text", pause: 500 },
