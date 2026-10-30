@@ -6,12 +6,10 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { MainMenu } from '@/components/PlayerShell';
 import { playerWorldOptions } from '@/lib/player-queries';
 import { playerHead } from '@/lib/player-head';
-import { lockPlayerAdmin } from '@/lib/player.functions';
 
 export const Route = createFileRoute("/_authenticated/")({
   head: () => playerHead('Menu principal', 'Acesse Jogadores, Bestiário, Ranking Mundial, Missões, Party e Tower no Player System.'),
   loader: async ({ context }) => {
-    await lockPlayerAdmin();
     const { data } = await supabase.from("profiles").select("username").eq("id", context.user.id).maybeSingle();
     if (!data?.username) throw redirect({ to: "/username" });
     await context.queryClient.ensureQueryData(playerWorldOptions);
