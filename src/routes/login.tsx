@@ -30,16 +30,29 @@ function LoginPage() {
     supabase.auth.getUser().then(({ data }) => {
       if (data.user) navigate({ to: "/", replace: true });
     });
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_IN" && session) navigate({ to: "/", replace: true });
+    });
+    return () => sub.subscription.unsubscribe();
   }, [navigate]);
 
   async function signInGoogle() {
     setBusy(true);
-    const result = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: window.location.origin,
-    });
-    if (result.redirected) return; // browser goes to Google
-    setBusy(false);
-    if (result.error) toast.error("Falha no acesso com Google.");
+    try {
+      const result = await lovable.auth.signInWithOAuth("google", {
+        redirect_uri: window.location.origin,
+      });
+      if (result.redirected) return; // browser goes to Google
+      if (result.error) {
+        toast.error("Falha no acesso com Google.");
+        return;
+      }
+      navigate({ to: "/", replace: true });
+    } catch {
+      toast.error("Falha no acesso com Google.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function submit(e: FormEvent) {
