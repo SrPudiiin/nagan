@@ -1,0 +1,20 @@
+import { describe, expect, it } from "vitest";
+import { BOOT_SCRIPT, FAILING_PROCESS, nextPercent } from "./boot-script";
+
+const loads = BOOT_SCRIPT.filter((s) => s.kind === "load");
+
+describe("boot script", () => {
+  it("loads files in the required order", () => {
+    expect(loads.map((s) => s.kind === "load" && s.name)).toEqual([
+      "terreno", "personagens", "habilidades", "inventario", "missoes", "rank.mundial", "revive.sistem",
+    ]);
+  });
+  it("revive.sistem always fails and is the last process", () => {
+    const last = loads.at(-1);
+    expect(last).toEqual({ kind: "load", name: FAILING_PROCESS, result: "FAIL" });
+    expect(loads.slice(0, -1).every((s) => s.kind === "load" && s.result === "OK")).toBe(true);
+  });
+  it("percent never exceeds 100", () => {
+    expect(nextPercent(98, () => 0.99)).toBe(100);
+  });
+});
