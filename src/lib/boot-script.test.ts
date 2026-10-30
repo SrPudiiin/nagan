@@ -6,7 +6,7 @@ const loads = BOOT_SCRIPT.filter((s) => s.kind === "load");
 describe("boot script", () => {
   it("loads files in the required order", () => {
     expect(loads.map((s) => s.kind === "load" && s.name)).toEqual([
-      "terreno", "personagens", "habilidades", "inventario", "missoes", "rank.mundial", "revive.sistem",
+      "terrain", "characters", "skills", "inventory", "quests", "world_rank", "revive.sistem",
     ]);
   });
   it("revive.sistem always fails and is the last process", () => {
