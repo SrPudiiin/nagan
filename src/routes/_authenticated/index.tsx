@@ -10,11 +10,20 @@ import { playerHead } from '@/lib/player-head';
 export const Route = createFileRoute("/_authenticated/")({
   head: () => playerHead('Menu principal', 'Acesse Jogadores, Bestiário, Ranking Mundial, Missões, Party e Tower no Player System.'),
   loader: async ({ context }) => {
-    const { data } = await supabase.from("profiles").select("username").eq("id", context.user.id).maybeSingle();
+    const [{ data }] = await Promise.all([
+      supabase.from("profiles").select("username").eq("id", context.user.id).maybeSingle(),
+      context.queryClient.ensureQueryData(playerWorldOptions).catch(() => null),
+    ]);
     if (!data?.username) throw redirect({ to: "/username" });
     await context.queryClient.ensureQueryData(playerWorldOptions);
     return { username: data.username };
   },
+  pendingMs: 150,
+  pendingComponent: () => (
+    <div className="fixed inset-0 flex items-center justify-center bg-term-bg font-mono text-sm text-term-dim">
+      [BOOT] Loading world data<span className="blink">_</span>
+    </div>
+  ),
   component: Home,
 });
 
