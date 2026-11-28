@@ -1,0 +1,5 @@
+import { Link,useRouter,type ErrorComponentProps } from '@tanstack/react-router';
+import { Button } from '@/components/ui/button';
+export function SheetError({error,reset}:ErrorComponentProps){const router=useRouter();return <main className="min-h-screen bg-background p-8 font-display"><h1 className="mb-4 text-2xl text-primary">Não foi possível abrir a ficha</h1><p className="max-w-lg text-muted-foreground">{error instanceof Error?error.message:'Tente novamente mais tarde.'}</p><div className="mt-6 flex gap-3"><Button onClick={()=>void router.invalidate().then(reset)}>Tentar novamente</Button><Button asChild variant="outline"><Link to="/personagens">Meus personagens</Link></Button></div></main>;}
+export function SheetMissing(){return <main className="min-h-screen bg-background p-8"><h1 className="mb-4 text-xl">Ficha não encontrada.</h1><Button asChild><Link to="/personagens">Meus personagens</Link></Button></main>;}
+export function SheetPending(){return <div className="min-h-screen bg-background p-10 font-mono text-primary">Abrindo arquivos de Nagan...</div>;}

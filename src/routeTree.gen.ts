@@ -20,6 +20,10 @@ import { Route as AuthenticatedPartyRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedRankingRouteImport } from './routes/_authenticated/ranking'
 import { Route as AuthenticatedTowerRouteImport } from './routes/_authenticated/tower'
 import { Route as AuthenticatedUsernameRouteImport } from './routes/_authenticated/username'
+import { Route as AuthenticatedPersonagensIndexRouteImport } from './routes/_authenticated/personagens.index'
+import { Route as AuthenticatedPersonagensNovoRouteImport } from './routes/_authenticated/personagens.novo'
+import { Route as AuthenticatedPersonagensIdIndexRouteImport } from './routes/_authenticated/personagens.$id.index'
+import { Route as AuthenticatedPersonagensIdEditarRouteImport } from './routes/_authenticated/personagens.$id.editar'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
@@ -75,6 +79,30 @@ const AuthenticatedUsernameRoute = AuthenticatedUsernameRouteImport.update({
   path: '/username',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedPersonagensIndexRoute =
+  AuthenticatedPersonagensIndexRouteImport.update({
+    id: '/personagens/',
+    path: '/personagens/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedPersonagensNovoRoute =
+  AuthenticatedPersonagensNovoRouteImport.update({
+    id: '/personagens/novo',
+    path: '/personagens/novo',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedPersonagensIdIndexRoute =
+  AuthenticatedPersonagensIdIndexRouteImport.update({
+    id: '/personagens/$id/',
+    path: '/personagens/$id/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedPersonagensIdEditarRoute =
+  AuthenticatedPersonagensIdEditarRouteImport.update({
+    id: '/personagens/$id/editar',
+    path: '/personagens/$id/editar',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
@@ -87,6 +115,10 @@ export interface FileRoutesByFullPath {
   '/ranking': typeof AuthenticatedRankingRoute
   '/tower': typeof AuthenticatedTowerRoute
   '/username': typeof AuthenticatedUsernameRoute
+  '/personagens/novo': typeof AuthenticatedPersonagensNovoRoute
+  '/personagens/': typeof AuthenticatedPersonagensIndexRoute
+  '/personagens/$id/editar': typeof AuthenticatedPersonagensIdEditarRoute
+  '/personagens/$id/': typeof AuthenticatedPersonagensIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -99,6 +131,10 @@ export interface FileRoutesByTo {
   '/tower': typeof AuthenticatedTowerRoute
   '/username': typeof AuthenticatedUsernameRoute
   '/': typeof AuthenticatedIndexRoute
+  '/personagens/novo': typeof AuthenticatedPersonagensNovoRoute
+  '/personagens': typeof AuthenticatedPersonagensIndexRoute
+  '/personagens/$id/editar': typeof AuthenticatedPersonagensIdEditarRoute
+  '/personagens/$id': typeof AuthenticatedPersonagensIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -113,6 +149,10 @@ export interface FileRoutesById {
   '/_authenticated/tower': typeof AuthenticatedTowerRoute
   '/_authenticated/username': typeof AuthenticatedUsernameRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
+  '/_authenticated/personagens/novo': typeof AuthenticatedPersonagensNovoRoute
+  '/_authenticated/personagens/': typeof AuthenticatedPersonagensIndexRoute
+  '/_authenticated/personagens/$id/editar': typeof AuthenticatedPersonagensIdEditarRoute
+  '/_authenticated/personagens/$id/': typeof AuthenticatedPersonagensIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -127,6 +167,10 @@ export interface FileRouteTypes {
     | '/ranking'
     | '/tower'
     | '/username'
+    | '/personagens/novo'
+    | '/personagens/'
+    | '/personagens/$id/editar'
+    | '/personagens/$id/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
@@ -139,6 +183,10 @@ export interface FileRouteTypes {
     | '/tower'
     | '/username'
     | '/'
+    | '/personagens/novo'
+    | '/personagens'
+    | '/personagens/$id/editar'
+    | '/personagens/$id'
   id:
     | '__root__'
     | '/_authenticated'
@@ -152,6 +200,10 @@ export interface FileRouteTypes {
     | '/_authenticated/tower'
     | '/_authenticated/username'
     | '/_authenticated/'
+    | '/_authenticated/personagens/novo'
+    | '/_authenticated/personagens/'
+    | '/_authenticated/personagens/$id/editar'
+    | '/_authenticated/personagens/$id/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -238,6 +290,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedUsernameRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/personagens/': {
+      id: '/_authenticated/personagens/'
+      path: '/personagens'
+      fullPath: '/personagens/'
+      preLoaderRoute: typeof AuthenticatedPersonagensIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/personagens/novo': {
+      id: '/_authenticated/personagens/novo'
+      path: '/personagens/novo'
+      fullPath: '/personagens/novo'
+      preLoaderRoute: typeof AuthenticatedPersonagensNovoRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/personagens/$id/': {
+      id: '/_authenticated/personagens/$id/'
+      path: '/personagens/$id'
+      fullPath: '/personagens/$id/'
+      preLoaderRoute: typeof AuthenticatedPersonagensIdIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/personagens/$id/editar': {
+      id: '/_authenticated/personagens/$id/editar'
+      path: '/personagens/$id/editar'
+      fullPath: '/personagens/$id/editar'
+      preLoaderRoute: typeof AuthenticatedPersonagensIdEditarRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
   }
 }
 
@@ -251,6 +331,10 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedTowerRoute: typeof AuthenticatedTowerRoute
   AuthenticatedUsernameRoute: typeof AuthenticatedUsernameRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
+  AuthenticatedPersonagensNovoRoute: typeof AuthenticatedPersonagensNovoRoute
+  AuthenticatedPersonagensIndexRoute: typeof AuthenticatedPersonagensIndexRoute
+  AuthenticatedPersonagensIdEditarRoute: typeof AuthenticatedPersonagensIdEditarRoute
+  AuthenticatedPersonagensIdIndexRoute: typeof AuthenticatedPersonagensIdIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -263,6 +347,10 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedTowerRoute: AuthenticatedTowerRoute,
   AuthenticatedUsernameRoute: AuthenticatedUsernameRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
+  AuthenticatedPersonagensNovoRoute: AuthenticatedPersonagensNovoRoute,
+  AuthenticatedPersonagensIndexRoute: AuthenticatedPersonagensIndexRoute,
+  AuthenticatedPersonagensIdEditarRoute: AuthenticatedPersonagensIdEditarRoute,
+  AuthenticatedPersonagensIdIndexRoute: AuthenticatedPersonagensIdIndexRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
