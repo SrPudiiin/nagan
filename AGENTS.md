@@ -17,4 +17,4 @@
 - Authenticated server functions provide RPG queries and changes; use the existing bearer middleware and query cache. Why: preserves the established login and protects every callable endpoint.
 - Nagan creation catalogs preserve chapter-referenced source text, with pure tested formulas separate from the wizard. Why: prevents invented abilities and inconsistent derived resources.
 - Nagan sheets and history are committed atomically via service-only RPCs after authenticated owner/admin verification; draft sheets have no registry row until finalization. Why: prevents partial publications, forged ownership and unvalidated direct writes.
-- The pending additive Nagan schema is staged in `db/nagan-sheets.sql`; apply it through the migration tool, then replace the local database type extension with generated types. Why: the hosted database was unavailable when this feature was prepared.
+- Nagan uses the generated database types and existing authenticated client; only atomic commits use the privileged client after owner/admin verification. Why: preserves RLS reads and keeps schema contracts consistent.

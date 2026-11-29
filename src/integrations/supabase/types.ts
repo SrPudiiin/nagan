@@ -251,11 +251,11 @@ export type Database = {
       commit_nagan_sheet: {
         Args: {
           _actor: string
-          _expected_version: number
-          _id: string
-          _resources: Json
-          _sheet: Json
-          _status: string
+          _expected_version?: number
+          _id?: string
+          _resources?: Json
+          _sheet?: Json
+          _status?: string
         }
         Returns: string
       }
