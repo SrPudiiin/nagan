@@ -32,6 +32,82 @@ export type Database = {
         }
         Relationships: []
       }
+      player_character_sheet_history: {
+        Row: {
+          actor_id: string
+          created_at: string
+          id: string
+          sheet: Json
+          sheet_id: string
+          status: string
+          version: number
+        }
+        Insert: {
+          actor_id: string
+          created_at?: string
+          id?: string
+          sheet: Json
+          sheet_id: string
+          status: string
+          version: number
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          id?: string
+          sheet?: Json
+          sheet_id?: string
+          status?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_character_sheet_history_sheet_id_fkey"
+            columns: ["sheet_id"]
+            isOneToOne: false
+            referencedRelation: "player_character_sheets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      player_character_sheets: {
+        Row: {
+          id: string
+          owner_id: string
+          record_id: string | null
+          sheet: Json
+          status: string
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          id?: string
+          owner_id: string
+          record_id?: string | null
+          sheet?: Json
+          status?: string
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          id?: string
+          owner_id?: string
+          record_id?: string | null
+          sheet?: Json
+          status?: string
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_character_sheets_record_id_fkey"
+            columns: ["record_id"]
+            isOneToOne: true
+            referencedRelation: "player_records"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       player_party_members: {
         Row: {
           character_id: string
@@ -172,9 +248,24 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      commit_nagan_sheet: {
+        Args: {
+          _actor: string
+          _expected_version: number
+          _id: string
+          _resources: Json
+          _sheet: Json
+          _status: string
+        }
+        Returns: string
+      }
       consume_player_admin_attempt: {
         Args: { _user_id: string }
         Returns: boolean
+      }
+      delete_nagan_sheet: {
+        Args: { _actor: string; _id: string }
+        Returns: undefined
       }
       has_player_admin: { Args: never; Returns: boolean }
       username_available: { Args: { _name: string }; Returns: boolean }

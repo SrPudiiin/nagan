@@ -34,7 +34,7 @@ BEGIN
   INSERT INTO public.player_records(kind,name,owner_id,visibility) VALUES('character',_sheet->'identity'->>'name',s.owner_id,CASE WHEN _status='active' THEN 'public' ELSE 'hidden' END) RETURNING id INTO rid;
  END IF;
  IF rid IS NOT NULL THEN
-  UPDATE public.player_records SET name=_sheet->'identity'->>'name', description=COALESCE(_sheet->'identity'->>'story',''), category=COALESCE(_sheet->>'race',''),
+  UPDATE public.player_records SET name=_sheet->'identity'->>'name', description=COALESCE(_sheet->'identity'->>'story',''), category=COALESCE(_resources->>'raceName',''),
    hp_max=(_resources->>'pv')::integer, hp_current=(_resources->>'pvCurrent')::integer,
    mana_max=(_resources->>'pk')::integer, mana_current=(_resources->>'pkCurrent')::integer,
    karma=(_resources->>'pk')::integer,

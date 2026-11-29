@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import catalog from './catalog.json';
+import weaponProfiles from './weapon-profiles.json';
 import { equipment, mutationOptions } from './equipment';
 export const races = catalog.races;
 export const classes = catalog.classes;
+export { weaponProfiles };
 export const attributes = ['FOR','AGI','VIG','INT','ESP','COR'] as const;
 export type Attribute = typeof attributes[number];
 export const attributeNames: Record<Attribute,string> = {FOR:'Força',AGI:'Agilidade',VIG:'Vigor',INT:'Inteligência',ESP:'Espírito',COR:'Coração'};
@@ -20,13 +22,13 @@ export const sheetSchema = z.object({
  skills:z.array(z.string().max(120)).max(6),proficiencies:z.array(z.string().max(120)).max(3),
  power:z.object({name:text,concept:text,origin:text,appearance:text,purpose:text,limits:text,identity:text}),
  inventory:z.array(z.object({id:z.string().max(100),quantity:z.number().int().min(1).max(99)})).max(100),
- ego:z.object({weaponForm:text,humanForm:text,bearer:text,intrinsicPower:text}),
+ ego:z.object({weaponForm:text,humanForm:text,bearer:text,intrinsicPower:text,profile:z.string().max(120).default('')}),
  resources:z.object({pv:z.number().int().nonnegative(),pe:z.number().int().nonnegative(),pk:z.number().int().nonnegative()}).nullable(),
  step:z.number().int().min(0).max(9),
 });
 export type Sheet = z.infer<typeof sheetSchema>;
 export function emptySheet(player=''):Sheet {
- return {identity:identitySchema.parse({player}),race:'',heritage:'',racialChoices:[],points:{FOR:0,AGI:0,VIG:0,INT:0,ESP:0,COR:0},mutation:'',mutationOrigin:'',intendedClass:'',specialization:'',classIdentity:'',skills:[],proficiencies:[],power:{name:'',concept:'',origin:'',appearance:'',purpose:'',limits:'',identity:''},inventory:[],ego:{weaponForm:'',humanForm:'',bearer:'',intrinsicPower:''},resources:null,step:0};
+ return {identity:identitySchema.parse({player}),race:'',heritage:'',racialChoices:[],points:{FOR:0,AGI:0,VIG:0,INT:0,ESP:0,COR:0},mutation:'',mutationOrigin:'',intendedClass:'',specialization:'',classIdentity:'',skills:[],proficiencies:[],power:{name:'',concept:'',origin:'',appearance:'',purpose:'',limits:'',identity:''},inventory:[],ego:{weaponForm:'',humanForm:'',bearer:'',intrinsicPower:'',profile:''},resources:null,step:0};
 }
 export const getRace = (s:Sheet) => races.find(r=>r.id===s.race);
 export const getHeritage = (s:Sheet) => getRace(s)?.heritages.find(h=>h.id===s.heritage);
@@ -39,8 +41,8 @@ export function resourceTotals(s:Sheet){
  const vig=permanent(s,'VIG'),esp=permanent(s,'ESP'),agi=permanent(s,'AGI'),forc=permanent(s,'FOR');
  const racialPV=s.race==='4'||s.race==='5'?5:0;
  const racialPK=s.race==='8'?10:s.race==='9'&&s.heritage==='1'&&s.mutation==='Núcleo Expandido'?5:0;
- // Ego integrity needs its original weapon profile; no conventional PV/PE are fabricated.
- return {pv:isEgo(s)?0:30+5*vig+racialPV,pe:isEgo(s)?0:Math.floor(9+1.5*vig),pk:isEgo(s)?5:5*esp+racialPK,ca:isEgo(s)?10:10+agi,movement:isEgo(s)?null:5+agi/2,load:isEgo(s)?null:20+5*forc,initiative:isEgo(s)?null:agi,racialPV,racialPK};
+ const profile=weaponProfiles.find(p=>p.name===s.ego.profile);
+ return {pv:isEgo(s)?profile?profile.pv+10:0:30+5*vig+racialPV,pe:isEgo(s)?0:Math.floor(9+1.5*vig),pk:isEgo(s)?5:5*esp+racialPK,ca:isEgo(s)?10:10+agi,movement:isEgo(s)?null:5+agi/2,load:isEgo(s)?null:20+5*forc,initiative:isEgo(s)?null:agi,racialPV,racialPK,dur:isEgo(s)&&profile?profile.dur+20:null,rde:isEgo(s)&&profile?profile.rde+1:null};
 }
 export function equipmentCost(s:Sheet) {return Math.round(s.inventory.reduce((sum,row)=>sum+(equipment.find(e=>e.id===row.id)?.price??0)*row.quantity,0)*100)/100;}
 export function money(s:Sheet) {const spent=equipmentCost(s);return {spent,remaining:30-spent,cash:5+Math.min(10,Math.max(0,30-spent))};}
@@ -63,6 +65,7 @@ export function validateSheet(s:Sheet):string[]{
  if(equipmentCost(s)>30)errors.push('O equipamento supera o orçamento de 30 Sóis.');
  if(s.inventory.some(r=>r.id==='full')&&!isEgo(s)&&permanent(s,'FOR')<4)errors.push('A Armadura Completa exige FOR 4.');
  if(isEgo(s)&&(!s.ego.weaponForm.trim()||!s.ego.humanForm.trim()||!s.ego.intrinsicPower.trim()))errors.push('Defina as duas formas e o Poder Intrínseco da Arma de Ego.');
+ if(isEgo(s)&&!weaponProfiles.some(p=>p.name===s.ego.profile))errors.push('Escolha o perfil original da Arma de Ego.');
  return errors;
 }
 export function normalizeResources(s:Sheet,first:boolean):Sheet {

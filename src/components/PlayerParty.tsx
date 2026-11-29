@@ -12,7 +12,7 @@ import { EmptyRecords, ResourceBar } from './PlayerRecords';
 export function PlayerParty({world,admin=false}:{world:PlayerWorld;admin?:boolean}){
   const [name,setName]=useState('');const [busy,setBusy]=useState(false);const [choice,setChoice]=useState<Record<string,string>>({});
   const create=useServerFn(createPlayerParty);const change=useServerFn(changePartyMember);const qc=useQueryClient();
-  const parties=world.records.filter(r=>r.kind==='party');const characters=world.records.filter(r=>r.kind==='character');
+  const parties=world.records.filter(r=>r.kind==='party');const characters=world.records.filter(r=>r.kind==='character'&&(r.visibility==='public'||admin));
   async function act(fn:()=>Promise<unknown>,msg:string){setBusy(true);try{await fn();await qc.invalidateQueries({queryKey:['player-world']});toast.success(msg);}catch(e){toast.error(e instanceof Error?e.message:'Falha na operação.');}finally{setBusy(false);}}
   return <><form className="mb-8 flex max-w-lg gap-3" onSubmit={e=>{e.preventDefault();void act(async()=>{await create({data:{name}});setName('');},'Party criada.');}}><Input aria-label="Nome da Party" placeholder="Nome da nova Party" required maxLength={120} value={name} onChange={e=>setName(e.target.value)}/><Button disabled={busy} type="submit"><Plus/> Criar Party</Button></form>
     {!parties.length?<EmptyRecords text="Nenhuma Party formada."/>:parties.map(party=>{

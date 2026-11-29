@@ -1,0 +1,602 @@
+[
+  {
+    "name": "Faca",
+    "damage": "d4 C / 19–20×2",
+    "range": "1",
+    "pv": 10,
+    "dur": 20,
+    "rde": 1,
+    "properties": "Leve, Arremessável 6 m, Ocultável*",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Adaga",
+    "damage": "d6 P / 19–20×2",
+    "range": "1",
+    "pv": 20,
+    "dur": 30,
+    "rde": 2,
+    "properties": "Leve, Arremessável 8 m, Acrobática*, Aparar",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Espada curta",
+    "damage": "d6 C / 19–20×2",
+    "range": "1",
+    "pv": 25,
+    "dur": 35,
+    "rde": 2,
+    "properties": "Leve, Aparar*, Veloz",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Kukri",
+    "damage": "d6 C / 19–20×2",
+    "range": "1",
+    "pv": 20,
+    "dur": 35,
+    "rde": 2,
+    "properties": "Leve, Letal*, Brutal",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Machadinha",
+    "damage": "d6 C / 20×3",
+    "range": "1",
+    "pv": 25,
+    "dur": 35,
+    "rde": 2,
+    "properties": "Leve, Arremessável 8 m, Brutal*",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Maça leve",
+    "damage": "d6 I / 20×2",
+    "range": "1",
+    "pv": 25,
+    "dur": 35,
+    "rde": 2,
+    "properties": "Leve, Impactante*, Poderosa",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Florete",
+    "damage": "d6 P / 19–20×2",
+    "range": "1,5",
+    "pv": 20,
+    "dur": 30,
+    "rde": 2,
+    "properties": "Leve, Acrobática*, Aparar",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Sai",
+    "damage": "d4 P / 19–20×2",
+    "range": "1",
+    "pv": 20,
+    "dur": 35,
+    "rde": 2,
+    "properties": "Leve, Desarmante*, Aparar",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Manopla",
+    "damage": "d6 I / 20×2",
+    "range": "1",
+    "pv": 20,
+    "dur": 40,
+    "rde": 2,
+    "properties": "Leve, Brutal*",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Foice curta",
+    "damage": "d6 C / 19–20×2",
+    "range": "1",
+    "pv": 20,
+    "dur": 30,
+    "rde": 2,
+    "properties": "Leve, Gancho*, Letal",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Espada Longa",
+    "damage": "d10 C / 19–20×2",
+    "range": "1,5",
+    "pv": 30,
+    "dur": 40,
+    "rde": 3,
+    "properties": "Versátil d12, Aparar*, Poderosa",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Katana",
+    "damage": "d10 C / 19–20×2",
+    "range": "1,5",
+    "pv": 30,
+    "dur": 35,
+    "rde": 2,
+    "properties": "Duas Mãos, Aparar*, Letal, Veloz",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Sabre",
+    "damage": "d8 C / 19–20×2",
+    "range": "1,5",
+    "pv": 30,
+    "dur": 40,
+    "rde": 2,
+    "properties": "Acrobática*, Aparar",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Cimitarra",
+    "damage": "d8 C / 19–20×2",
+    "range": "1,5",
+    "pv": 30,
+    "dur": 40,
+    "rde": 2,
+    "properties": "Ceifadora*, Veloz",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Machado de batalha",
+    "damage": "d10 C / 20×3",
+    "range": "1,5",
+    "pv": 40,
+    "dur": 45,
+    "rde": 3,
+    "properties": "Versátil d12, Brutal*, Poderosa",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Martelo de guerra",
+    "damage": "d10 I / 20×3",
+    "range": "1,5",
+    "pv": 40,
+    "dur": 50,
+    "rde": 3,
+    "properties": "Versátil d12, Demolidora*, Impactante",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Maça de guerra",
+    "damage": "d10 I / 20×2",
+    "range": "1,5",
+    "pv": 35,
+    "dur": 45,
+    "rde": 3,
+    "properties": "Poderosa*, Impactante",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Lança",
+    "damage": "d8 P / 20×2",
+    "range": "3",
+    "pv": 30,
+    "dur": 40,
+    "rde": 2,
+    "properties": "Alcance, Versátil d10, Arremessável 10 m, Investida*",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Tridente",
+    "damage": "d8 P / 20×2",
+    "range": "2",
+    "pv": 35,
+    "dur": 45,
+    "rde": 3,
+    "properties": "Versátil d10, Desarmante*, Gancho",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Bastão de combate",
+    "damage": "d8 I / 20×2",
+    "range": "2",
+    "pv": 25,
+    "dur": 40,
+    "rde": 1,
+    "properties": "Duas Mãos, Aparar*, Desequilibrante",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Picareta de guerra",
+    "damage": "d10 P / 20×3",
+    "range": "1,5",
+    "pv": 35,
+    "dur": 45,
+    "rde": 3,
+    "properties": "Penetrante*, Demolidora",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Espada bastarda",
+    "damage": "d10 C / 19–20×2",
+    "range": "1,5",
+    "pv": 40,
+    "dur": 45,
+    "rde": 3,
+    "properties": "Versátil 2d6, Aparar*, Poderosa",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Espadão",
+    "damage": "2d6 C / 19–20×2",
+    "range": "2",
+    "pv": 45,
+    "dur": 60,
+    "rde": 3,
+    "properties": "Pesada, Poderosa*, Ceifadora, Aparar",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Montante",
+    "damage": "2d6 C / 19–20×2",
+    "range": "2,5",
+    "pv": 50,
+    "dur": 60,
+    "rde": 3,
+    "properties": "Pesada, Alcance, Ceifadora*, Aparar",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Machado grande",
+    "damage": "2d6 C / 20×3",
+    "range": "2",
+    "pv": 50,
+    "dur": 60,
+    "rde": 4,
+    "properties": "Pesada, Brutal*, Devastadora",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Machado duplo",
+    "damage": "2d8 C / 20×3",
+    "range": "2",
+    "pv": 60,
+    "dur": 65,
+    "rde": 4,
+    "properties": "Pesada, Brutal*, Ceifadora, Devastadora",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Martelo Grande",
+    "damage": "2d8 I / 20×2",
+    "range": "2",
+    "pv": 60,
+    "dur": 65,
+    "rde": 5,
+    "properties": "Pesada, Demolidora*, Impactante, Devastadora",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Maça pesada",
+    "damage": "2d6 I / 20×2",
+    "range": "2",
+    "pv": 55,
+    "dur": 60,
+    "rde": 4,
+    "properties": "Pesada, Poderosa*, Impactante",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Alabarda",
+    "damage": "2d6 C/P / 20×3",
+    "range": "3",
+    "pv": 50,
+    "dur": 60,
+    "rde": 3,
+    "properties": "Pesada, Alcance, Gancho*, Investida",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Glaive",
+    "damage": "2d6 C / 19–20×2",
+    "range": "3",
+    "pv": 45,
+    "dur": 55,
+    "rde": 3,
+    "properties": "Pesada, Alcance, Ceifadora*, Aparar",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Foice de guerra",
+    "damage": "2d6 C / 20×3",
+    "range": "2",
+    "pv": 45,
+    "dur": 55,
+    "rde": 3,
+    "properties": "Pesada, Letal*, Gancho",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Pique de guerra",
+    "damage": "2d6 P / 20×3",
+    "range": "4",
+    "pv": 45,
+    "dur": 55,
+    "rde": 3,
+    "properties": "Pesada, Alcance, Investida*, Penetrante",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Chicote",
+    "damage": "d6 C / 20×2",
+    "range": "3",
+    "pv": 20,
+    "dur": 35,
+    "rde": 1,
+    "properties": "Alcance, Gancho*, Desarmante",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Corrente de combate",
+    "damage": "d8 I / 20×2",
+    "range": "3",
+    "pv": 35,
+    "dur": 50,
+    "rde": 3,
+    "properties": "Duas Mãos, Alcance, Enredante*, Gancho, Desequilibrante",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Kusarigama",
+    "damage": "d8 C/I / 19–20×2",
+    "range": "3",
+    "pv": 30,
+    "dur": 45,
+    "rde": 2,
+    "properties": "Duas Mãos, Alcance, Gancho*, Enredante",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Nunchaku",
+    "damage": "d6 I / 19–20×2",
+    "range": "1",
+    "pv": 20,
+    "dur": 35,
+    "rde": 2,
+    "properties": "Leve, Veloz*, Desarmante",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Tonfa",
+    "damage": "d6 I / 20×2",
+    "range": "1",
+    "pv": 25,
+    "dur": 40,
+    "rde": 2,
+    "properties": "Leve, Aparar*, Guarda Aprimorada",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Leque de guerra",
+    "damage": "d6 C / 19–20×2",
+    "range": "1",
+    "pv": 20,
+    "dur": 35,
+    "rde": 2,
+    "properties": "Leve, Ocultável*, Aparar",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Espada dupla",
+    "damage": "d10 C / 19–20×2",
+    "range": "2",
+    "pv": 40,
+    "dur": 50,
+    "rde": 3,
+    "properties": "Duas Mãos, Ceifadora*, Veloz",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Lâmina articulada",
+    "damage": "d8 C / 19–20×2",
+    "range": "3",
+    "pv": 35,
+    "dur": 45,
+    "rde": 3,
+    "properties": "Alcance, Gancho*, Aparar",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Garras de combate",
+    "damage": "d6 C / 19–20×2",
+    "range": "1",
+    "pv": 25,
+    "dur": 40,
+    "rde": 2,
+    "properties": "Leve, Letal*, Veloz",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Meteor Hammer",
+    "damage": "2d6 I / 20×3",
+    "range": "3",
+    "pv": 45,
+    "dur": 55,
+    "rde": 3,
+    "properties": "Pesada, Alcance, Impactante*, Gancho",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Arco curto",
+    "damage": "d6 P / 19–20×2",
+    "range": "20",
+    "pv": 20,
+    "dur": 35,
+    "rde": 1,
+    "properties": "Duas Mãos, Disparo Rápido*, Veloz",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Arco longo",
+    "damage": "d10 P / 19–20×2",
+    "range": "40",
+    "pv": 25,
+    "dur": 40,
+    "rde": 1,
+    "properties": "Duas Mãos, Precisão*, Transfixante",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Arco recurvo",
+    "damage": "d8 P / 19–20×2",
+    "range": "30",
+    "pv": 25,
+    "dur": 45,
+    "rde": 2,
+    "properties": "Duas Mãos, Disparo Rápido*, Precisão",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Arco composto",
+    "damage": "d10 P / 19–20×2",
+    "range": "45",
+    "pv": 30,
+    "dur": 45,
+    "rde": 3,
+    "properties": "Exótica, Duas Mãos, Precisão*, Penetrante, Poderosa",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Grande arco",
+    "damage": "2d6 P / 20×3",
+    "range": "50",
+    "pv": 40,
+    "dur": 55,
+    "rde": 2,
+    "properties": "Pesada, FOR 4, Transfixante*, Devastadora, Brutal",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Besta de mão",
+    "damage": "d6 P / 19–20×2",
+    "range": "15",
+    "pv": 25,
+    "dur": 30,
+    "rde": 2,
+    "properties": "Leve, Recarga, Ocultável*, Veloz",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Besta leve",
+    "damage": "d10 P / 20×3",
+    "range": "30",
+    "pv": 35,
+    "dur": 40,
+    "rde": 3,
+    "properties": "Duas Mãos, Recarga, Penetrante*, Precisão",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Besta pesada",
+    "damage": "2d8 P / 20×3",
+    "range": "40",
+    "pv": 45,
+    "dur": 55,
+    "rde": 4,
+    "properties": "Pesada, FOR 3, Recarga, Penetrante*, Demolidora, Devastadora",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Besta repetidora",
+    "damage": "d8 P / 19–20×2",
+    "range": "25",
+    "pv": 35,
+    "dur": 45,
+    "rde": 3,
+    "properties": "Exótica, Duas Mãos, Recarga, Repetidora (4), Disparo Rápido*, Veloz",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Funda",
+    "damage": "d6 I / 20×2",
+    "range": "20",
+    "pv": 10,
+    "dur": 30,
+    "rde": 0,
+    "properties": "Leve, Brutal*, Veloz",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Estilingue",
+    "damage": "d6 I / 19–20×2",
+    "range": "15",
+    "pv": 15,
+    "dur": 35,
+    "rde": 1,
+    "properties": "Duas Mãos, Precisão*, Disparo Rápido",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Zarabatana",
+    "damage": "d4 P / 20×2",
+    "range": "15",
+    "pv": 15,
+    "dur": 25,
+    "rde": 1,
+    "properties": "Duas Mãos, Ocultável*, Precisão",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Lançador mecânico",
+    "damage": "d10 P / 20×2",
+    "range": "30",
+    "pv": 40,
+    "dur": 50,
+    "rde": 3,
+    "properties": "Exótica, Duas Mãos, Recarga, Repetidora (3), Penetrante*, Poderosa",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Dardo",
+    "damage": "d4 P / 19–20×2",
+    "range": "10",
+    "pv": 10,
+    "dur": 20,
+    "rde": 1,
+    "properties": "Leve, Arremessável, Penetrante*",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Azagaia",
+    "damage": "d8 P / 20×2",
+    "range": "20",
+    "pv": 20,
+    "dur": 30,
+    "rde": 2,
+    "properties": "Leve, Arremessável, Poderosa*, Penetrante",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Shuriken",
+    "damage": "d4 C / 19–20×2",
+    "range": "12",
+    "pv": 10,
+    "dur": 25,
+    "rde": 2,
+    "properties": "Leve, Arremessável, Ocultável*, Veloz",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Chakram",
+    "damage": "d8 C / 19–20×2",
+    "range": "15",
+    "pv": 25,
+    "dur": 35,
+    "rde": 2,
+    "properties": "Leve, Arremessável, Letal*, Brutal",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  },
+  {
+    "name": "Boleadeira",
+    "damage": "d4 I / 20×2",
+    "range": "10",
+    "pv": 15,
+    "dur": 30,
+    "rde": 1,
+    "properties": "Leve, Arremessável, Enredante*",
+    "source": "Capítulo 9.5 / 9.6 — perfil Ferro provisório"
+  }
+]

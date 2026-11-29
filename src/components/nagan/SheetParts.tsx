@@ -5,7 +5,7 @@ export function CharacterPortrait({sheet,large=false}:{sheet:Sheet;large?:boolea
 }
 export function ResourcesSummary({sheet}:{sheet:Sheet}){
  const t=resourceTotals(sheet);
- const rows=[{label:isEgo(sheet)?'Integridade':'PV',value:isEgo(sheet)?'Perfil da arma':`${sheet.resources?.pv??t.pv} / ${t.pv}`,icon:Heart,tone:'text-term-ok',formula:isEgo(sheet)?'Cap. 9.11 — forma original':`30 + 5 × ${permanent(sheet,'VIG')}${t.racialPV?' + 5 racial':''}`},
+ const rows=[{label:isEgo(sheet)?'Integridade':'PV',value:`${sheet.resources?.pv??t.pv} / ${t.pv}`,icon:Heart,tone:'text-term-ok',formula:isEgo(sheet)?`${sheet.ego.profile||'Sem perfil'} + 10 PV · DUR ${t.dur??'—'} · RDE ${t.rde??'—'}`:`30 + 5 × ${permanent(sheet,'VIG')}${t.racialPV?' + 5 racial':''}`},
  {label:'PE',value:isEgo(sheet)?'—':`${sheet.resources?.pe??t.pe} / ${t.pe}`,icon:Flame,tone:'text-term-warn',formula:isEgo(sheet)?'Sem Estamina convencional':`⌊9 + 1,5 × ${permanent(sheet,'VIG')}⌋`},
  {label:'PK',value:`${sheet.resources?.pk??t.pk} / ${t.pk}`,icon:Sparkles,tone:'text-primary',formula:isEgo(sheet)?'Estágio I — provisório':`5 × ${permanent(sheet,'ESP')}${t.racialPK?` + ${t.racialPK} racial`:''}`}];
  return <div className="grid gap-4 sm:grid-cols-3">{rows.map(r=><div key={r.label} className="border-b border-border py-4"><div className={`flex items-center gap-2 text-xs ${r.tone}`}><r.icon size={16}/>{r.label}</div><div className="my-2 font-mono text-xl">{r.value}</div><p className="text-xs text-muted-foreground">{r.formula}</p></div>)}</div>;

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import type { NaganDatabase } from './database';
-import { emptySheet,normalizeResources,resourceTotals,sheetSchema,validateSheet,type Sheet } from './rules';
+import { getRace,emptySheet,normalizeResources,resourceTotals,sheetSchema,validateSheet,type Sheet } from './rules';
 const unavailable='Não foi possível acessar as fichas. O salvamento ainda não está disponível; tente novamente mais tarde.';
 const idSchema=z.object({id:z.string().uuid()});
 const statusSchema=z.enum(['draft','active','archived']);
@@ -39,7 +39,7 @@ export const saveNaganSheet=createServerFn({method:'POST'}).middleware([requireS
  const totals=resourceTotals(sheet);
  const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
  const adminClient=supabaseAdmin as unknown as SupabaseClient<NaganDatabase>;
- const result=await adminClient.rpc('commit_nagan_sheet',{_actor:context.userId,_id:data.id,_expected_version:data.version,_sheet:sheet,_status:data.status,_resources:{...totals,pvCurrent:sheet.resources?.pv??totals.pv,pkCurrent:sheet.resources?.pk??totals.pk}});
+ const result=await adminClient.rpc('commit_nagan_sheet',{_actor:context.userId,_id:data.id,_expected_version:data.version,_sheet:sheet,_status:data.status,_resources:{...totals,raceName:getRace(sheet)?.name??'',pvCurrent:sheet.resources?.pv??totals.pv,pkCurrent:sheet.resources?.pk??totals.pk}});
  if(result.error)throw new Error(unavailable);
  return {id:result.data,version:data.version+1,sheet};
 });

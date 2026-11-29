@@ -1,7 +1,7 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { Users, Skull, Trophy, ScrollText, UsersRound, Castle, Shield, ArrowUpRight, Home, LogOut, Radio, ChevronRight, type LucideIcon } from 'lucide-react';
+import { Users, Skull, Trophy, ScrollText, UsersRound, Castle, Shield, ArrowUpRight, Home, LogOut, Radio, ChevronRight, UserRound, Plus, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
@@ -16,6 +16,7 @@ export const sections = [
   {to:'/party', title:'PARTY', caption:'CONEXÃO DE AVENTUREIROS', desc:'Algumas jornadas não foram feitas para um só.', icon:UsersRound},
   {to:'/tower', title:'TOWER', caption:'ARQUIVOS DA TORRE', desc:'Um andar acima. Um passo além do conhecido.', icon:Castle},
   {to:'/adm', title:'ADM', caption:'ACESSO DO MESTRE', desc:'Os arquivos por trás da realidade.', icon:Shield},
+  {to:'/personagens', title:'MEUS PERSONAGENS', caption:'PLANETA DE NAGAN', desc:'Suas identidades e seus caminhos por Nagan.', icon:UserRound},
 ] as const;
 
 export function PlayerShell({username, active, children}: {username:string; active?:string; children:ReactNode}) {
@@ -56,7 +57,7 @@ export function MainMenu({username, counts, bootControls}:{username:string;count
       <div className="mt-7 flex flex-wrap items-center gap-5"><span className="flex items-center gap-2 border-l-2 border-term-ok pl-3 font-mono text-[10px] text-term-ok">SISTEMA ONLINE</span><span className="font-mono text-[10px] text-muted-foreground">{String(counts['character'] ?? 0).padStart(2,'0')} PLAYERS REGISTRADOS</span></div>
       <div className="world-coordinate hidden font-mono text-[9px] text-primary/70 lg:block">WORLD ARCHIVE<br/><span className="text-foreground/60">TOWER // CONNECTION ACTIVE</span></div>
     </section>
-    <div className="mb-5 mt-6 flex flex-wrap items-center justify-between gap-3"><h2 className="flex items-center gap-3 text-sm font-semibold"><span className="h-3 w-1 bg-primary"/> SELECIONE UM DESTINO <span className="font-mono text-[9px] font-normal text-muted-foreground">/ 07 MÓDULOS</span></h2>{bootControls}</div>
+    <div className="mb-5 mt-6 flex flex-wrap items-center justify-between gap-3"><h2 className="flex items-center gap-3 text-sm font-semibold"><span className="h-3 w-1 bg-primary"/> SELECIONE UM DESTINO <span className="font-mono text-[9px] font-normal text-muted-foreground">/ {String(sections.length).padStart(2,'0')} MÓDULOS</span></h2>{bootControls}<Button asChild variant="outline"><Link to="/personagens/novo"><Plus size={15}/>CRIAR PERSONAGEM</Link></Button></div>
     <nav className="menu-grid grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="Menu principal">
       {sections.map((s,i)=><Button key={s.to} asChild variant="ghost" className={`menu-panel group ${s.to==='/adm'?'menu-admin':''}`}><Link to={s.to}>
         <div className="flex items-center justify-between"><span className="menu-icon"><s.icon strokeWidth={1.3}/></span><span className="font-mono text-[10px] text-muted-foreground">0{i+1} <ArrowUpRight className="ml-2 inline text-primary" size={14}/></span></div>

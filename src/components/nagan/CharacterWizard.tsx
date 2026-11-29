@@ -17,7 +17,7 @@ export function CharacterWizard({username,entry,unavailable=false}:{username:str
  const latest=useRef(sheet),identity=useRef({id:entry?.id??null,version:entry?.version??0}),flight=useRef<Promise<void>|null>(null),lastSaved=useRef(JSON.stringify(sheet)),mounted=useRef(true);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
  function update(next:Sheet){latest.current=next;setSheet(next);setState('dirty');}
- async function persist(status:'draft'|'active'|'archived'='draft'){
+ async function persist(status:'draft'|'active'|'archived'='draft',openSheet=false){
   if(flight.current)await flight.current;
   const snapshot=latest.current;
   if(status==='draft'&&JSON.stringify(snapshot)===lastSaved.current)return;
@@ -29,7 +29,7 @@ export function CharacterWizard({username,entry,unavailable=false}:{username:str
     await Promise.all([qc.invalidateQueries({queryKey:['nagan-sheets']}),qc.invalidateQueries({queryKey:['player-world']}),qc.invalidateQueries({queryKey:['nagan-sheet',result.id]})]);
     if(!mounted.current)return;
     setState(JSON.stringify(latest.current)===lastSaved.current?'saved':'dirty');
-    if(status==='active'){toast.success('Personagem salvo.');await navigate({to:'/personagens/$id',params:{id:result.id}});}
+    if(openSheet){toast.success('Personagem salvo.');await navigate({to:'/personagens/$id',params:{id:result.id}});}
     else if(!entry&&JSON.stringify(latest.current)===lastSaved.current)await navigate({to:'/personagens/$id/editar',params:{id:result.id},replace:true});
    }catch(e){if(mounted.current){const message=e instanceof Error?e.message:'Não foi possível salvar.';setState('error');setError(message);}throw e;}
   })();flight.current=task;
@@ -41,7 +41,7 @@ export function CharacterWizard({username,entry,unavailable=false}:{username:str
   return()=>clearTimeout(timer);
  },[sheet,state,unavailable,finishing]);
  useEffect(()=>{const warn=(e:BeforeUnloadEvent)=>{if(JSON.stringify(latest.current)!==lastSaved.current){e.preventDefault();}};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[]);
- async function finish(){if(validateSheet(latest.current).length)return;setFinishing(true);try{await persist('active');}catch{}finally{setFinishing(false);}}
+ async function finish(){if(validateSheet(latest.current).length)return;setFinishing(true);try{await persist('active',true);}catch{}finally{setFinishing(false);}}
  const errors=validateSheet(sheet);
  return <PlayerShell username={username} active="/personagens"><SectionHeading title={entry?'EDITAR PERSONAGEM':'CRIAR PERSONAGEM'} subtitle="Planeta de Nagan · Livro de regras 0.19" icon={UserRound}/>
   <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><Button asChild variant="ghost" size="sm"><Link to="/personagens"><ArrowLeft size={14}/>Meus personagens</Link></Button><span role="status" className={`flex items-center gap-2 text-xs ${state==='error'?'text-destructive':'text-muted-foreground'}`}>{state==='saving'?<LoaderCircle size={13} className="animate-spin"/>:state==='saved'?<Check size={13}/>:<Save size={13}/>} {unavailable?'Salvamento indisponível':state==='saved'?'Sem alterações pendentes':state==='saving'?'Salvando...':state==='dirty'?'Alterações não salvas':'Alterações não salvas'}</span></div>

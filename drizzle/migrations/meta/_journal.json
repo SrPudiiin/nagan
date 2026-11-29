@@ -15,6 +15,13 @@
       "when": 1793320433772,
       "tag": "0001_player_world_records_and_temporary_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795960200453,
+      "tag": "0002_nagan_character_sheets",
+      "breakpoints": true
     }
   ]
 }
