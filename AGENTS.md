@@ -18,3 +18,6 @@
 - Nagan creation catalogs preserve chapter-referenced source text, with pure tested formulas separate from the wizard. Why: prevents invented abilities and inconsistent derived resources.
 - Nagan sheets and history are committed atomically via service-only RPCs after authenticated owner/admin verification; draft sheets have no registry row until finalization. Why: prevents partial publications, forged ownership and unvalidated direct writes.
 - Nagan uses the generated database types and existing authenticated client; only atomic commits use the privileged client after owner/admin verification. Why: preserves RLS reads and keeps schema contracts consistent.
+- Progression balances and purchases are authoritative in `player_progression`; pure cost planning feeds a service-only optimistic, row-locked atomic RPC. Why: prevents forged sheet edits, duplicate spending and resource healing.
+- Ranking participants and audit events are separate from character registry; a globally serialized RPC recomputes stable PR positions and indirect notifications. Why: PR must never depend on combat resources or manual positions.
+- AI ranking calls remain inside authenticated admin server functions, validated against strict structured outputs before preview and explicit commit. Why: suggestions must not change persisted scores without approval.

@@ -1,0 +1,33 @@
+import { createServerFn } from '@tanstack/react-start';
+import { z } from 'zod';
+import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+import { sheetSchema,normalizeResources,resourceTotals,getRace } from './rules';
+import { progressionSchema } from './progression-model';
+import { investmentSchema,planInvestment } from './progression';
+const changeSchema=z.object({sheetId:z.string().uuid(),requestId:z.string().uuid(),reason:z.string().trim().min(1).max(2000),investment:investmentSchema.optional(),resource:z.enum(['PA','PT']).optional(),amount:z.number().int().min(-100000).max(100000).optional(),permission:z.boolean().optional(),approvalId:z.string().uuid().optional()});
+export const getProgression=createServerFn({method:'GET'}).middleware([requireSupabaseAuth]).inputValidator(z.object({id:z.string().uuid()})).handler(async({data,context})=>{
+ const [p,h,r,a]=await Promise.all([context.supabase.from('player_progression').select('*').eq('sheet_id',data.id).single(),context.supabase.from('player_progression_history').select('*').eq('sheet_id',data.id).order('created_at',{ascending:false}).limit(100),context.supabase.from('player_progression_requests').select('*').eq('sheet_id',data.id).order('created_at',{ascending:false}),context.supabase.rpc('has_player_admin')]);
+ if(p.error||h.error||r.error)throw new Error('Não foi possível consultar a progressão.');return {account:{...p.data,state:progressionSchema.parse(p.data.state)},history:h.data??[],requests:r.data??[],admin:Boolean(a.data)};
+});
+export const changeProgression=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(changeSchema).handler(async({data,context})=>{
+ const [s,p,a]=await Promise.all([context.supabase.from('player_character_sheets').select('*').eq('id',data.sheetId).single(),context.supabase.from('player_progression').select('*').eq('sheet_id',data.sheetId).single(),context.supabase.rpc('has_player_admin')]);
+ if(!s.data||!p.data||(s.data.owner_id!==context.userId&&!a.data))throw new Error('Acesso negado.');
+ if(s.data.status==='draft')throw new Error('Finalize a criação antes de investir.');
+ let state=progressionSchema.parse(p.data.state),pa=0,pt=0,kind='permission';let input=data.investment;
+ if(data.approvalId){if(!a.data)throw new Error('Aprovação exclusiva do mestre.');const r=await context.supabase.from('player_progression_requests').select('*').eq('id',data.approvalId).eq('sheet_id',data.sheetId).eq('status','pending').single();if(!r.data)throw new Error('Solicitação indisponível.');input=investmentSchema.parse(r.data.payload);}
+ const sheet={...sheetSchema.parse(s.data.sheet),progression:state};
+ let plan:ReturnType<typeof planInvestment>|null=null;
+ if(input){plan=planInvestment(sheet,input);kind=input.kind;pa=-plan.pa;pt=-plan.pt;state=plan.state;}else if(data.permission!==undefined){if(!a.data)throw new Error('Permissão exclusiva do mestre.');}else{
+  if(!data.resource||!data.amount)throw new Error('Informe pontos e quantidade diferente de zero.');if(!a.data&&!p.data.allow_manual)throw new Error('O mestre não habilitou pontos manuais.');kind=data.amount>0?'credit':'remove';if(data.resource==='PA')pa=data.amount;else pt=data.amount;
+ }
+ if(p.data.pa+pa<0||p.data.pt+pt<0)throw new Error(`Pontos insuficientes: faltam ${Math.max(0,-pa-p.data.pa)} PA e ${Math.max(0,-pt-p.data.pt)} PT.`);
+ const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
+ if(plan?.approval&&!data.approvalId){const r=await supabaseAdmin.from('player_progression_requests').insert({id:data.requestId,sheet_id:data.sheetId,owner_id:s.data.owner_id,payload:input}).select().single();if(r.error){if(r.error.code==='23505')return {pending:true};throw new Error('Não foi possível enviar a solicitação.');}return {pending:true};}
+ const updated=normalizeResources({...sheet,progression:state},false),t=resourceTotals(updated);
+ const result=await supabaseAdmin.rpc('commit_player_progression',{_actor:context.userId,_sheet_id:data.sheetId,_version:p.data.version,_sheet_version:s.data.version,_request_id:data.requestId,_kind:kind,_reason:data.reason,_pa_delta:pa,_pt_delta:pt,_state:state,_sheet:updated,_resources:{...t,raceName:getRace(updated)?.name??'',pvCurrent:updated.resources?.pv??t.pv,pkCurrent:updated.resources?.pk??t.pk},...(data.approvalId?{_approval_id:data.approvalId}:{}),...(data.permission!==undefined?{_manual:data.permission}:{})});
+ if(result.error)throw new Error(result.error.message);return {pending:false};
+});
+export const rejectProgression=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(z.object({id:z.string().uuid(),note:z.string().trim().min(1).max(2000)})).handler(async({data,context})=>{
+ const a=await context.supabase.rpc('has_player_admin');if(!a.data)throw new Error('Acesso negado.');const {supabaseAdmin}=await import('@/integrations/supabase/client.server');const r=await supabaseAdmin.from('player_progression_requests').update({status:'rejected',reviewer_id:context.userId,review_note:data.note}).eq('id',data.id).eq('status','pending').select().single();if(r.error)throw new Error('Solicitação indisponível.');return {ok:true};
+});
+export const listProgressionApprovals=createServerFn({method:'GET'}).middleware([requireSupabaseAuth]).handler(async({context})=>{const a=await context.supabase.rpc('has_player_admin');if(!a.data)throw new Error('Acesso negado.');const r=await context.supabase.from('player_progression_requests').select('*,player_character_sheets(id,sheet)').eq('status','pending').order('created_at');if(r.error)throw new Error('Não foi possível consultar solicitações.');return r.data;});

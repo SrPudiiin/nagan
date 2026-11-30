@@ -2,6 +2,7 @@ import { z } from 'zod';
 import catalog from './catalog.json';
 import weaponProfiles from './weapon-profiles.json';
 import { equipment, mutationOptions } from './equipment';
+import { progressionSchema } from './progression-model';
 export const races = catalog.races;
 export const classes = catalog.classes;
 export { weaponProfiles };
@@ -25,6 +26,7 @@ export const sheetSchema = z.object({
  ego:z.object({weaponForm:text,humanForm:text,bearer:text,intrinsicPower:text,profile:z.string().max(120).default('')}),
  resources:z.object({pv:z.number().int().nonnegative(),pe:z.number().int().nonnegative(),pk:z.number().int().nonnegative()}).nullable(),
  step:z.number().int().min(0).max(9),
+ progression:progressionSchema.optional(),
 });
 export type Sheet = z.infer<typeof sheetSchema>;
 export function emptySheet(player=''):Sheet {
@@ -36,7 +38,7 @@ export const isEgo = (s:Sheet) => s.race==='13';
 export const skillCount = (s:Sheet) => s.race==='0'?6:5;
 export const pointTotal = (s:Sheet) => attributes.reduce((n,a)=>n+s.points[a],0);
 export function racialBonus(s:Sheet,a:Attribute) {const race=getRace(s);return (race?.choice?s.racialChoices:race?.bonuses)?.includes(a)?1:0;}
-export function permanent(s:Sheet,a:Attribute) {return isEgo(s)?0:s.points[a]+racialBonus(s,a);}
+export function permanent(s:Sheet,a:Attribute) {return isEgo(s)?0:s.points[a]+racialBonus(s,a)+(s.progression?.attributes[a]??0);}
 export function resourceTotals(s:Sheet){
  const vig=permanent(s,'VIG'),esp=permanent(s,'ESP'),agi=permanent(s,'AGI'),forc=permanent(s,'FOR');
  const racialPV=s.race==='4'||s.race==='5'?5:0;

@@ -141,6 +141,351 @@ export type Database = {
           },
         ]
       }
+      player_progression: {
+        Row: {
+          allow_manual: boolean
+          pa: number
+          pa_received: number
+          pa_spent: number
+          pt: number
+          pt_received: number
+          pt_spent: number
+          sheet_id: string
+          state: Json
+          version: number
+        }
+        Insert: {
+          allow_manual?: boolean
+          pa?: number
+          pa_received?: number
+          pa_spent?: number
+          pt?: number
+          pt_received?: number
+          pt_spent?: number
+          sheet_id: string
+          state?: Json
+          version?: number
+        }
+        Update: {
+          allow_manual?: boolean
+          pa?: number
+          pa_received?: number
+          pa_spent?: number
+          pt?: number
+          pt_received?: number
+          pt_spent?: number
+          sheet_id?: string
+          state?: Json
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_progression_sheet_id_fkey"
+            columns: ["sheet_id"]
+            isOneToOne: true
+            referencedRelation: "player_character_sheets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      player_progression_history: {
+        Row: {
+          actor_id: string
+          created_at: string
+          details: Json
+          id: string
+          kind: string
+          pa_after: number
+          pa_delta: number
+          pt_after: number
+          pt_delta: number
+          reason: string
+          request_id: string
+          sheet_id: string
+        }
+        Insert: {
+          actor_id: string
+          created_at?: string
+          details?: Json
+          id?: string
+          kind: string
+          pa_after: number
+          pa_delta: number
+          pt_after: number
+          pt_delta: number
+          reason: string
+          request_id: string
+          sheet_id: string
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          details?: Json
+          id?: string
+          kind?: string
+          pa_after?: number
+          pa_delta?: number
+          pt_after?: number
+          pt_delta?: number
+          reason?: string
+          request_id?: string
+          sheet_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_progression_history_sheet_id_fkey"
+            columns: ["sheet_id"]
+            isOneToOne: false
+            referencedRelation: "player_character_sheets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      player_progression_requests: {
+        Row: {
+          created_at: string
+          id: string
+          owner_id: string
+          payload: Json
+          review_note: string
+          reviewer_id: string | null
+          sheet_id: string
+          status: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          owner_id: string
+          payload: Json
+          review_note?: string
+          reviewer_id?: string | null
+          sheet_id: string
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          owner_id?: string
+          payload?: Json
+          review_note?: string
+          reviewer_id?: string | null
+          sheet_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_progression_requests_sheet_id_fkey"
+            columns: ["sheet_id"]
+            isOneToOne: false
+            referencedRelation: "player_character_sheets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      player_ranking: {
+        Row: {
+          class_name: string
+          continent: string
+          created_at: string
+          description: string
+          id: string
+          listed: boolean
+          name: string
+          portrait: string
+          position: number | null
+          pr: number
+          race: string
+          recent_change: number
+          recognized: boolean
+          record_id: string | null
+          registration: number
+          status: string
+          title: string
+          unranker: boolean
+        }
+        Insert: {
+          class_name?: string
+          continent?: string
+          created_at?: string
+          description?: string
+          id?: string
+          listed?: boolean
+          name: string
+          portrait?: string
+          position?: number | null
+          pr?: number
+          race?: string
+          recent_change?: number
+          recognized?: boolean
+          record_id?: string | null
+          registration?: never
+          status?: string
+          title?: string
+          unranker?: boolean
+        }
+        Update: {
+          class_name?: string
+          continent?: string
+          created_at?: string
+          description?: string
+          id?: string
+          listed?: boolean
+          name?: string
+          portrait?: string
+          position?: number | null
+          pr?: number
+          race?: string
+          recent_change?: number
+          recognized?: boolean
+          record_id?: string | null
+          registration?: never
+          status?: string
+          title?: string
+          unranker?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_ranking_record_id_fkey"
+            columns: ["record_id"]
+            isOneToOne: true
+            referencedRelation: "player_records"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      player_ranking_events: {
+        Row: {
+          actor_id: string
+          created_at: string
+          description: string
+          evaluation: Json
+          id: string
+          name: string
+          result: string
+          undo_of: string | null
+        }
+        Insert: {
+          actor_id: string
+          created_at?: string
+          description?: string
+          evaluation?: Json
+          id: string
+          name: string
+          result?: string
+          undo_of?: string | null
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          description?: string
+          evaluation?: Json
+          id?: string
+          name?: string
+          result?: string
+          undo_of?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_ranking_events_undo_of_fkey"
+            columns: ["undo_of"]
+            isOneToOne: true
+            referencedRelation: "player_ranking_events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      player_ranking_history: {
+        Row: {
+          actor_id: string
+          created_at: string
+          event_id: string
+          id: string
+          participant_id: string
+          position_after: number | null
+          position_before: number | null
+          pr_after: number
+          pr_before: number
+          reason: string
+          title_after: string
+          title_before: string
+        }
+        Insert: {
+          actor_id: string
+          created_at?: string
+          event_id: string
+          id?: string
+          participant_id: string
+          position_after?: number | null
+          position_before?: number | null
+          pr_after: number
+          pr_before: number
+          reason: string
+          title_after: string
+          title_before: string
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          event_id?: string
+          id?: string
+          participant_id?: string
+          position_after?: number | null
+          position_before?: number | null
+          pr_after?: number
+          pr_before?: number
+          reason?: string
+          title_after?: string
+          title_before?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_ranking_history_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "player_ranking_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "player_ranking_history_participant_id_fkey"
+            columns: ["participant_id"]
+            isOneToOne: false
+            referencedRelation: "player_ranking"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      player_ranking_notifications: {
+        Row: {
+          created_at: string
+          history_id: string
+          id: string
+          read_at: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          history_id: string
+          id?: string
+          read_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          history_id?: string
+          id?: string
+          read_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_ranking_notifications_history_id_fkey"
+            columns: ["history_id"]
+            isOneToOne: false
+            referencedRelation: "player_ranking_history"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       player_records: {
         Row: {
           additional_info: string
@@ -259,6 +604,37 @@ export type Database = {
         }
         Returns: string
       }
+      commit_player_progression: {
+        Args: {
+          _actor: string
+          _approval_id?: string
+          _kind: string
+          _manual?: boolean
+          _pa_delta: number
+          _pt_delta: number
+          _reason: string
+          _request_id: string
+          _resources: Json
+          _sheet: Json
+          _sheet_id: string
+          _sheet_version: number
+          _state: Json
+          _version: number
+        }
+        Returns: undefined
+      }
+      commit_player_ranking: {
+        Args: {
+          _actor: string
+          _changes: Json
+          _description: string
+          _event_id: string
+          _name: string
+          _result: string
+          _undo_of?: string
+        }
+        Returns: undefined
+      }
       consume_player_admin_attempt: {
         Args: { _user_id: string }
         Returns: boolean
@@ -268,6 +644,10 @@ export type Database = {
         Returns: undefined
       }
       has_player_admin: { Args: never; Returns: boolean }
+      ranking_title: {
+        Args: { _position: number; _recognized: boolean; _unranker: boolean }
+        Returns: string
+      }
       username_available: { Args: { _name: string }; Returns: boolean }
     }
     Enums: {

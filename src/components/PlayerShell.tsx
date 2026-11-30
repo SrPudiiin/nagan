@@ -6,12 +6,13 @@ import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { lockPlayerAdmin } from '@/lib/player.functions';
+import { RankingNotifications } from './RankingNotifications';
 import towerWorld from '@/assets/tower-world.jpg';
 
 export const sections = [
   {to:'/jogadores', title:'JOGADORES', caption:'REGISTROS DE PLAYERS', desc:'Conheça aqueles que foram escolhidos.', icon:Users},
   {to:'/bestiario', title:'BESTIÁRIO', caption:'ENTIDADES DO MUNDO', desc:'Nem tudo que habita este mundo é humano.', icon:Skull},
-  {to:'/ranking', title:'RANKING MUNDIAL', caption:'CLASSIFICAÇÃO GLOBAL', desc:'O poder deixa sua marca. KARMA define seu lugar.', icon:Trophy},
+  {to:'/ranking', title:'RANKING MUNDIAL', caption:'CLASSIFICAÇÃO GLOBAL', desc:'Feitos e conquistas definem seu lugar.', icon:Trophy},
   {to:'/missoes', title:'MISSÕES', caption:'OBJETIVOS & RECOMPENSAS', desc:'Cada escolha abre um novo caminho.', icon:ScrollText},
   {to:'/party', title:'PARTY', caption:'CONEXÃO DE AVENTUREIROS', desc:'Algumas jornadas não foram feitas para um só.', icon:UsersRound},
   {to:'/tower', title:'TOWER', caption:'ARQUIVOS DA TORRE', desc:'Um andar acima. Um passo além do conhecido.', icon:Castle},
@@ -29,7 +30,7 @@ export function PlayerShell({username, active, children}: {username:string; acti
     <div className="world-shade" />
     <header className="system-header relative z-10 flex items-center justify-between gap-3 border-b border-border px-5 py-4 sm:px-8">
       <Link to="/" className="flex items-center gap-3"><span className="system-mark"><span /></span><span className="font-semibold text-lg sm:text-2xl">PLAYER<span className="text-primary"> SYSTEM</span></span></Link>
-      <div className="flex items-center gap-4 sm:gap-7"><span className="hidden items-center gap-2 font-mono text-[10px] text-term-ok sm:flex"><Radio size={12}/> ONLINE</span><span className="flex items-center gap-2 text-sm"><span className="avatar-glyph"><Users size={14}/></span><span className="max-w-28 truncate">{username}</span></span><Button title="Sair da conta" aria-label="Sair da conta" size="icon" variant="ghost" onClick={() => void signOut()}><LogOut/></Button></div>
+      <div className="flex items-center gap-4 sm:gap-7"><span className="hidden items-center gap-2 font-mono text-[10px] text-term-ok sm:flex"><Radio size={12}/> ONLINE</span><span className="flex items-center gap-2 text-sm"><span className="avatar-glyph"><Users size={14}/></span><span className="max-w-28 truncate">{username}</span></span><RankingNotifications/><Button title="Sair da conta" aria-label="Sair da conta" size="icon" variant="ghost" onClick={() => void signOut()}><LogOut/></Button></div>
     </header>
     <div className="relative z-10 flex">
       <aside className="system-rail hidden w-[76px] shrink-0 flex-col items-center gap-4 border-r border-border py-8 md:flex">
@@ -62,7 +63,7 @@ export function MainMenu({username, counts, bootControls}:{username:string;count
       {sections.map((s,i)=><Button key={s.to} asChild variant="ghost" className={`menu-panel group ${s.to==='/adm'?'menu-admin':''}`}><Link to={s.to}>
         <div className="flex items-center justify-between"><span className="menu-icon"><s.icon strokeWidth={1.3}/></span><span className="font-mono text-[10px] text-muted-foreground">0{i+1} <ArrowUpRight className="ml-2 inline text-primary" size={14}/></span></div>
         <div className="mt-5"><span className="font-mono text-[8px] text-primary/70">{s.caption}</span><h3 className="mt-1 text-xl font-semibold">{s.title}</h3><p className="mt-2 text-sm font-normal text-muted-foreground">{s.desc}</p></div>
-        <div className="mt-5 flex items-center justify-between border-t border-border/50 pt-3 text-[10px]"><span className={s.to==='/adm'?'text-term-warn':'text-primary'}>{s.to==='/adm'?'ACESSO PROTEGIDO':s.to==='/ranking'?'KARMA / GLOBAL':`${String(counts[({ '/jogadores':'character','/bestiario':'creature','/missoes':'mission','/party':'party','/tower':'floor'} as Record<string,string>)[s.to] ?? 'character'] ?? 0).padStart(2,'0')} REGISTROS`}</span><span className="text-muted-foreground group-hover:text-primary">ACESSAR <ChevronRight size={11} className="inline"/></span></div>
+        <div className="mt-5 flex items-center justify-between border-t border-border/50 pt-3 text-[10px]"><span className={s.to==='/adm'?'text-term-warn':'text-primary'}>{s.to==='/adm'?'ACESSO PROTEGIDO':s.to==='/ranking'?'PR / GLOBAL':`${String(counts[({ '/jogadores':'character','/bestiario':'creature','/missoes':'mission','/party':'party','/tower':'floor'} as Record<string,string>)[s.to] ?? 'character'] ?? 0).padStart(2,'0')} REGISTROS`}</span><span className="text-muted-foreground group-hover:text-primary">ACESSAR <ChevronRight size={11} className="inline"/></span></div>
       </Link></Button>)}
     </nav>
   </PlayerShell>;

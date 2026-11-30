@@ -1,0 +1,4 @@
+import { useSuspenseQuery } from '@tanstack/react-query';
+import { rankingOptions } from '@/lib/ranking-queries';
+import { rankingTitle } from '@/lib/ranking';
+export function CharacterRanking({recordId}:{recordId:string|null}){const {data}=useSuspenseQuery(rankingOptions);const r=data.rows.find(r=>r.record_id===recordId&&recordId!==null);return <section className="my-6 flex flex-wrap items-center justify-between gap-4 border-y border-border py-5"><h2 className="text-lg text-primary">RANKING MUNDIAL</h2><div className="text-right"><p className="font-mono text-xl text-term-warn">{r?`${r.pr.toLocaleString('pt-BR')} PR · ${r.position===null?'Sem posição':`#${r.position}`}`:'Não inscrito'}</p><p className="mt-2 text-xs text-muted-foreground">{r?rankingTitle(r.recognized,r.unranker,r.position):'Aventureiro'}</p></div></section>;}

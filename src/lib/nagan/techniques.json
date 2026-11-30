@@ -1,0 +1,194 @@
+[
+  {
+    "id": "karma-0",
+    "kind": "karma",
+    "name": "Imbuição de Karma",
+    "tree": "Ofensiva",
+    "description": "Imbuição de Karma\nReveste uma arma ou parte do corpo com energia. Enquanto ativa, acrescenta dano energético a cada ataque compatível que acertar. Esse dano não substitui o dano físico e se resolve como parcela distinta.\nNível\nKarma ativação\nKarma manutenção\nEstamina ativação\nDano extra por acerto\nI\n2\n1/turno\n2\n+1d6 energético\nII\n3\n2/turno\n2\n+2d6 energético\nIII\n5\n3/turno\n2\n+3d6 energético",
+    "cost": 1
+  },
+  {
+    "id": "karma-1",
+    "kind": "karma",
+    "name": "Repulsão de Karma",
+    "tree": "Ofensiva",
+    "description": "Repulsão de Karma\nUma onda circular centrada no usuário empurra radialmente TODAS as criaturas dentro do raio, inclusive aliados. O raio determina quais criaturas podem ser afetadas; a distância de empurrão é adicionada à distância inicial do alvo em relação ao usuário, se houver espaço livre.\nNível\nKarma\nEstamina\nRaio inicial\nDeslocamento causado\nI\n2\n2\n3 m\n5 m\nII\n4\n3\n4 m\n6 m\nIII\n6\n4\n5 m\n7 m\nGolpe Repulsivo: o personagem pode incorporar o empurrão a um ataque corpo a corpo ou Técnica Física, atingindo somente o alvo acertado e não criando uma onda em área. A compatibilidade com Imbuição é permitida; os custos exatos de combinações serão uniformizados na revisão geral. A resistência por teste oposto de Inteligência do usuário contra Força do alvo ainda requer consolidação final.\nDistância efetivamente percorrida até colisão\nDano físico de impacto\nMenos de 3 m\nSem dano extra\n3 m\n1d8\n4 m\n2d8\n5 m\n3d8\n6 m ou mais\n4d8, máximo\nColisão: só há dano adicional se a criatura atingir obstáculo sólido, usando a distância que realmente percorreu ANTES da colisão. No máximo um dano de colisão por alvo por uso.",
+    "cost": 1
+  },
+  {
+    "id": "karma-2",
+    "kind": "karma",
+    "name": "Projeção de Karma",
+    "tree": "Ofensiva",
+    "description": "Projeção de Karma\nDispara Karma para causar dano energético. A forma Concentrada ataca um alvo; a forma Linha atinge criaturas no corredor indicado e a forma Área atinge criaturas no raio da explosão. Linha e Área afetam também aliados. Cada criatura atingida realiza sua própria resolução de acerto: 1d20 + INT do conjurador contra a CA dela.\nForma / Nível\nKarma\nEstamina\nGeometria\nDano energético por alvo\nConcentrada I\n2\n2\n8 m, 1 alvo\n1d8 + INT\nConcentrada II\n4\n3\n12 m, 1 alvo\n2d8 + INT\nLinha II\n5\n4\n6 m × 1 m\n1d8 + INT\nConcentrada III\n6\n4\n16 m, 1 alvo\n3d8 + INT\nLinha III\n7\n5\n10 m × 1 m\n2d8 + INT\nÁrea III\n8\n5\nRaio 2 m; centro a até 12 m\n1d8 + INT\nUm Corte Projetado pode usar o movimento de um ataque físico como forma de executar o disparo; fora do alcance da arma, o alvo sofre apenas o dano energético da Projeção. A combinação efetiva de parcelas físicas e energéticas exige custos compatíveis, definidos caso a caso até a padronização do sistema.",
+    "cost": 1
+  },
+  {
+    "id": "karma-3",
+    "kind": "karma",
+    "name": "Solidificação de Karma — Expansiva",
+    "tree": "Ofensiva",
+    "description": "Solidificação de Karma — Expansiva\nCondensa Karma em armas, garras, membros ampliados, espinhos, lâminas ou estruturas físicas temporárias. A aparência é livre, mas a forma não cria ações extras. Armamentos usam as características das armas equivalentes, sem conceder proficiência ou bônus de dano automático.\nNível\nKarma ativação\nKarma manutenção\nEstamina ativação\nFormas simultâneas\nControle\nI\n3\n1/turno\n2\n1\nCorpo ou arma empunhada\nII\n5\n2/turno\n2\n2\nAté 3 m\nIII\n7\n3/turno\n3\n3\nAté 5 m\nAtaque com estrutura remota\nNível II\nNível III\nTeste de acerto\n1d20 + INT\n1d20 + INT\nDano físico\n1d6 + ⌊INT/2⌋\n2d6 + ⌊INT/2⌋\nCusto por ataque\n2 PE + 1 Karma\n2 PE + 1 Karma\nAlvo\nUma criatura\nUma criatura\nEstruturas também podem agarrar, segurar ou manipular em vez de causar dano. Para agarrar e imobilizar, utiliza-se teste apropriado; a aplicação geral dessas condições ainda será definida. Reposicionar uma estrutura sem atacar utiliza uma Ação de Movimento de 1 Estamina; o custo de reposicionamento já integra um ataque que mova a estrutura. Criar vários braços ou lâminas não concede ataques gratuitos.",
+    "cost": 1
+  },
+  {
+    "id": "karma-4",
+    "kind": "karma",
+    "name": "Barreira de Karma",
+    "tree": "Defensiva",
+    "description": "Barreira de Karma\nCria uma proteção externa com pontos próprios de resistência. A barreira não adiciona CA nem recupera resistência por manutenção; bloqueia ataques cobertos por seu formato até ser destruída, encerrada ou deixar de ser sustentada.\nNível\nAtivação (K)\nManutenção (K)\nEstamina\nResistência\nFormato\nI\n2\n1/turno\n2\n5 + INT\nEscudo pessoal (~1,5 m de largura)\nII\n4\n2/turno\n3\n10 + INT\nParede até 3 m × 2 m; posição a até 3 m\nIII\n6\n3/turno\n4\n15 + INT\nParede até 5 m × 2 m ou domo raio 2 m; posição a até 5 m\nQuando o ataque destrói a barreira, o dano que a ultrapassa só pode atingir o protegido se ele também estiver dentro da área ou do alcance real do ataque original. Em corpo a corpo, o alvo atrás da barreira precisa estar a até 1 metro dela, salvo se o ataque possuir alcance maior, quando vale o alcance efetivo. Se estiver fora do alcance/área, a barreira é destruída, mas o excedente não atinge o alvo.\nA parede ou o domo não distingue ataques aliados de inimigos; uma única barreira tem uma reserva de resistência total, não uma por protegido.",
+    "cost": 1
+  },
+  {
+    "id": "karma-5",
+    "kind": "karma",
+    "name": "Fortificação de Karma",
+    "tree": "Defensiva",
+    "description": "Fortificação de Karma\nReveste o próprio corpo com Karma, reduzindo danos físicos e energéticos enquanto o efeito for mantido. A RD aplica-se separadamente às parcelas física e energética do ataque, não a cada dado de uma mesma parcela.\nNível\nKarma ativação\nManutenção\nEstamina ativação\nRD física e energética\nI\n2\n1/turno\n2\n1 + ⌊INT/4⌋\nII\n4\n2/turno\n2\n2 + ⌊INT/4⌋\nIII\n6\n3/turno\n3\n3 + ⌊INT/4⌋\nCom INT 20, a Fortificação III alcança RD 8 por tipo. O acúmulo desta RD com Robusto e outras fontes de RD segue em revisão, pois pode produzir combinações excessivas.",
+    "cost": 1
+  },
+  {
+    "id": "karma-6",
+    "kind": "karma",
+    "name": "Proteção de Karma",
+    "tree": "Defensiva",
+    "description": "Proteção de Karma\nTécnica instantânea de Reação utilizada após determinar que um aliado foi acertado, antes de aplicar o dano. Absorve uma única reserva de dano total, mesmo quando a agressão mistura tipos de dano. Não elimina automaticamente agarrões, quedas ou outras condições secundárias.\nNível\nKarma\nEstamina\nReação\nAlcance\nDano absorvido\nI\n2\n2\n1\n5 m\n4 + ⌊INT/4⌋\nII\n4\n3\n1\n8 m\n7 + ⌊INT/4⌋\nIII\n6\n4\n1\n12 m\n10 + ⌊INT/4⌋\nNos níveis I e II protege um aliado. No III, pode dividir UMA única reserva de absorção entre até dois aliados efetivamente atingidos pelo mesmo ataque/efeito; o valor não se duplica. A Proteção não muda o alvo do ataque.",
+    "cost": 1
+  },
+  {
+    "id": "karma-7",
+    "kind": "karma",
+    "name": "Dissipação de Karma",
+    "tree": "Defensiva",
+    "description": "Dissipação de Karma\nDesfaz por completo UMA manifestação de Karma escolhida quando vence um teste oposto: 1d20 + INT + bônus de nível do dissipador contra 1d20 + INT + bônus de nível do criador. Em empate, a manifestação original prevalece; em falha, os custos são gastos sem efeito.\nNível\nKarma\nEstamina\nAlcance\nBônus de nível\nI\n2\n2\n5 m\n+0\nII\n4\n3\n8 m\n+2\nIII\n6\n4\n12 m\n+4\nIntercepção: 1 Reação quando a manifestação é lançada, antes da resolução do dano. Ruptura: uma ação no próprio turno contra técnica sustentada ativa. Uma explosão de Projeção conta como uma manifestação; Imbuição e Repulsão em um mesmo golpe contam como duas manifestações distintas. Dissipar Karma não apaga a arma física, o dano físico ou um ferimento já causado. Picos e poderes únicos não são anulados automaticamente.",
+    "cost": 1
+  },
+  {
+    "id": "karma-8",
+    "kind": "karma",
+    "name": "Cura de Karma",
+    "tree": "Curativa",
+    "description": "Cura de Karma\nCanaliza Karma para restaurar imediatamente Vida de uma criatura, inclusive o usuário, respeitando o PV máximo. Não recupera Karma nem Estamina e não determina, por si só, o funcionamento de personagens com 0 PV.\nNível\nKarma\nEstamina\nAlcance\nVida recuperada\nI\n2\n2\nToque\n1d8 + ⌊INT/2⌋\nII\n4\n3\n3 m\n2d8 + ⌊INT/2⌋\nIII\n6\n4\n6 m\n3d8 + ⌊INT/2⌋",
+    "cost": 1
+  },
+  {
+    "id": "karma-9",
+    "kind": "karma",
+    "name": "Regeneração de Karma",
+    "tree": "Curativa",
+    "description": "Regeneração de Karma\nTécnica sustentada: a primeira recuperação ocorre no início do turno seguinte à ativação, após o pagamento da primeira manutenção. Não restaura Vida imediatamente. Se o alvo sair do alcance permitido, a Regeneração TERMINA imediatamente e exige nova ativação para ser aplicada novamente.\nNível\nAtivação K\nManutenção K\nEstamina\nAlvo / alcance contínuo\nCura por turno\nI\n3\n1/turno\n2\nApenas o próprio usuário\n1d6 + ⌊INT/4⌋\nII\n5\n2/turno\n3\nUsuário ou aliado a até 3 m\n2d6 + ⌊INT/4⌋\nIII\n7\n3/turno\n4\nUsuário ou aliado a até 6 m\n3d6 + ⌊INT/4⌋\nUma criatura não recebe duas Regenerações Comuns simultâneas; prevalece o efeito mais forte. A técnica não remove automaticamente condições nem recupera recursos que não sejam Vida.",
+    "cost": 1
+  },
+  {
+    "id": "karma-10",
+    "kind": "karma",
+    "name": "Purificação de Karma",
+    "tree": "Curativa",
+    "description": "Purificação de Karma\nRemove uma condição prejudicial por utilização. Condições leves são removidas automaticamente quando a técnica tem nível adequado; condições moderadas e graves exigem teste de Inteligência, com a dificuldade abaixo. Falhar consome os recursos; pode-se tentar novamente com nova utilização. Dano já sofrido não é recuperado.\nNível\nKarma\nEstamina\nAlcance\nCondição máxima / Teste\nI\n2\n2\nToque\nLeve: automático\nII\n4\n3\n3 m\nModerada: 1d20 + INT, CD 16\nIII\n6\n4\n6 m\nGrave: 1d20 + INT, CD 30\nNíveis superiores também tratam os inferiores. Condição moderada continua exigindo CD 16 mesmo no Nível III, salvo sucesso automático concedido pela Muralha de Atributo. Purificação não apaga técnicas energéticas em andamento por padrão; essa é a função da Dissipação.",
+    "cost": 1
+  },
+  {
+    "id": "karma-11",
+    "kind": "karma",
+    "name": "Reconstituição de Karma",
+    "tree": "Curativa",
+    "description": "Reconstituição de Karma\nReconstrói tecidos e restabelece funções corporais perdidas por ferimentos. Não fornece PV, não ressuscita personagens e exige contato físico contínuo e uma ação dedicada a cada turno do tratamento; se interrompida, falha e os custos já pagos não são recuperados.\nNível / procedimento\nKarma total\nEstamina total\nTurnos consecutivos\nTeste\nI — Lesões leves\n4\n3\n1\nAutomático\nII — Lesões moderadas\n8\n4\n2\nCD 16\nIII — Lesões graves\n14\n5\n3\nCD 30\nIII — Reconstrução completa\n34\n8\n10\nCD 32\nO Nível III comum pode religar um membro decepado preservado em condições adequadas. A Reconstrução Completa III recria do zero um membro perdido em paciente vivo, mediante 10 turnos consecutivos e teste final de 1d20 + INT contra CD 32; os 34 Karma e 8 Estamina são o custo TOTAL, sem somar custos normais novamente. Em falha, recursos são perdidos; outra tentativa exige novo pagamento. Não concede membros extras, atributos nem PV. Feridas sustentadas por efeitos únicos podem exigir regras adicionais.",
+    "cost": 1
+  },
+  {
+    "id": "karma-12",
+    "kind": "karma",
+    "name": "Percepção de Karma",
+    "tree": "Efeito",
+    "description": "Percepção de Karma\nPermite SENTIR SOMENTE KARMA. Criaturas e objetos que não possuam Karma não podem ser percebidos por esta técnica, embora ainda possam ser vistos, ouvidos ou detectados por outros sentidos. Sentir uma assinatura não revela automaticamente identidade, atributos, habilidades, Pico ou alvo preciso para ataques.\nNível\nKarma ativação\nManutenção\nEstamina\nRaio\nCapacidade\nI\n2\n1/turno\n2\n5 m\nDetecta presença de Karma\nII\n4\n2/turno\n2\n10 m\nDistingue assinaturas e concentrações incomuns\nIII\n6\n3/turno\n3\n20 m\nAnalisa fluxos e localização aproximada de fontes ocultas",
+    "cost": 1
+  },
+  {
+    "id": "karma-13",
+    "kind": "karma",
+    "name": "Ocultação de Karma",
+    "tree": "Efeito",
+    "description": "Ocultação de Karma\nSuprime e disfarça a assinatura energética, não tornando invisível o corpo nem silenciosos os atos físicos. Quando um observador com Percepção vence o teste, a ocultação deixa de protegê-lo SOMENTE contra esse observador; para os demais, permanece ativa.\nNível\nKarma ativação\nManutenção\nEstamina\nBônus de Ocultação\nI\n2\n1/turno\n2\n+0\nII\n4\n2/turno\n2\n+2\nIII\n6\n3/turno\n3\n+4\nTeste oposto: Percepção usa 1d20 + INT + bônus de nível (+0/+2/+4); Ocultação usa 1d20 + INT + bônus de nível (+0/+2/+4). Empates favorecem a Ocultação. Quando o oculto utiliza outra técnica de Karma, observadores com Percepção ativa têm nova oportunidade de detecção, sem quebra global da Ocultação. Evitam-se rolagens repetidas sem acontecimento relevante; um sucesso de percepção persiste enquanto houver contato energético, e novo contato exige nova detecção. Regras dos gatilhos específicos podem ser refinadas.",
+    "cost": 1
+  },
+  {
+    "id": "karma-14",
+    "kind": "karma",
+    "name": "Impulso de Karma",
+    "tree": "Efeito",
+    "description": "Impulso de Karma\nTransforma Karma em movimento físico extraordinário, como corrida acelerada, saltos ampliados e movimentação breve por superfícies. Não concede ataque extra, ação extra, teletransporte, voo livre ou imunidade automática a ataques de oportunidade.\nNível\nKarma por uso\nEstamina total (inclui movimento)\nDeslocamento adicional\nPossibilidade\nI\n2\n2\n+3 m\nCorrida e saltos maiores\nII\n4\n3\n+5 m\nSaltos entre plataformas e impulsos complexos\nIII\n6\n4\n+7 m\nCorrida breve em parede ou ajuste de impulso aéreo\nO Impulso modifica uma Ação de Movimento, não adiciona outra. Os limites concretos para altura de salto, aderência e deslocamento aéreo serão detalhados juntamente com o sistema de movimento.",
+    "cost": 1
+  },
+  {
+    "id": "karma-15",
+    "kind": "karma",
+    "name": "Vínculo de Karma",
+    "tree": "Efeito",
+    "description": "Vínculo de Karma\nEstabelece conexão voluntária para transmitir sensações, mensagens e sentidos. NÃO transfere Karma, Vida nem Estamina, não lê pensamentos involuntariamente e não concede ações extras. O usuário mantém a rede pagando os custos; participantes não precisam gastar ações para receber informações.\nNível\nKarma ativação\nManutenção\nEstamina\nAlcance\nAliados\nFunção\nI\n2\n1/turno\n2\n10 m\n1\nSinais e sensações simples\nII\n4\n2/turno\n3\n30 m\n2\nComunicação mental voluntária\nIII\n6\n3/turno\n4\n60 m\n4\nComunicação e compartilhamento voluntário de sentidos\nQuando um aliado ultrapassa o alcance, SOMENTE a conexão desse aliado é interrompida; os outros permanecem conectados, com o custo normal de manutenção. Compartilhar um sentido não transmite automaticamente habilidades especiais de percepção que o participante não possua. Ainda em definição: se um aliado que retornou ao alcance precisa de nova ativação e o número de sentidos que podem ser compartilhados simultaneamente.",
+    "cost": 1
+  },
+  {
+    "id": "physical-16",
+    "kind": "physical",
+    "name": "Golpe Preciso",
+    "tree": "Físicas",
+    "description": "3 PE; alcance da arma\n+2 no teste de acerto de um ataque.",
+    "cost": 2
+  },
+  {
+    "id": "physical-17",
+    "kind": "physical",
+    "name": "Corte Circular",
+    "tree": "Físicas",
+    "description": "5 PE; arma corpo a corpo adequada\nAtaca até dois adversários diferentes dentro do alcance, com um teste por alvo e +1 no acerto de cada um. Não pode atacar o mesmo alvo duas vezes.",
+    "cost": 4
+  },
+  {
+    "id": "physical-18",
+    "kind": "physical",
+    "name": "Arrancada",
+    "tree": "Físicas",
+    "description": "2 PE; movimento\nMove com +2 m de deslocamento; caminho deve ser percorrível, sem imunidade a ataques de oportunidade.",
+    "cost": 2
+  },
+  {
+    "id": "physical-19",
+    "kind": "physical",
+    "name": "Investida Marcial",
+    "tree": "Físicas",
+    "description": "3 PE\nMove 2 m em linha reta rumo ao inimigo e efetua um ataque corpo a corpo. Se completar o trajeto, +1 dano; não concede ataque extra.",
+    "cost": 3
+  },
+  {
+    "id": "physical-20",
+    "kind": "physical",
+    "name": "Guarda Firme",
+    "tree": "Físicas",
+    "description": "2 PE + 1 Reação\n+2 CA contra um ataque, declarado antes da resolução.",
+    "cost": 2
+  },
+  {
+    "id": "physical-21",
+    "kind": "physical",
+    "name": "Proteção Instintiva",
+    "tree": "Físicas",
+    "description": "2 PE + 1 Reação\nRD 2 contra a parcela física de um ataque.",
+    "cost": 2
+  },
+  {
+    "id": "physical-22",
+    "kind": "physical",
+    "name": "Rasteira",
+    "tree": "Físicas",
+    "description": "3 PE\nTeste oposto: 1d20 + Força contra 1d20 + Força do alvo. Em sucesso, alvo fica Derrubado; não causa dano direto.",
+    "cost": 3
+  },
+  {
+    "id": "physical-23",
+    "kind": "physical",
+    "name": "Empurrão Marcial",
+    "tree": "Físicas",
+    "description": "2 PE\nManobra oposta de Força contra Força; em sucesso, empurra o alvo 1 m, sem dano.",
+    "cost": 2
+  }
+]

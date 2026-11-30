@@ -18,10 +18,6 @@ export const recordSchema = z.object({
 
 export const ADMIN_SESSION_MS = 30 * 60 * 1000;
 export function resourcePercent(current: number, max: number) { return max <= 0 ? 0 : Math.min(100, Math.max(0, current / max * 100)); }
-export function rankCharacters<T extends {id: string; karma: number; manual_rank: number | null}>(rows: T[]) {
-  const remaining = [...rows].sort((a,b) => b.karma-a.karma || a.id.localeCompare(b.id));
-  const positioned = remaining.filter(r => r.manual_rank !== null).sort((a,b) => (a.manual_rank ?? 0)-(b.manual_rank ?? 0) || b.karma-a.karma);
-  const ordered = remaining.filter(r => r.manual_rank === null);
-  for (const row of positioned) ordered.splice(Math.min((row.manual_rank ?? 1)-1, ordered.length), 0, row);
-  return ordered;
+export function rankCharacters<T extends {pr:number;position:number|null;registration:number}>(rows:T[]) {
+ return [...rows].sort((a,b)=>b.pr-a.pr||(a.position??Infinity)-(b.position??Infinity)||a.registration-b.registration);
 }

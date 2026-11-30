@@ -29,6 +29,20 @@
       "when": 1795960265946,
       "tag": "0003_nagan_optional_new_sheet_id",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796077536074,
+      "tag": "0004_progression_accounts_and_approvals",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796077581438,
+      "tag": "0005_ranking_points_history_notifications",
+      "breakpoints": true
     }
   ]
 }

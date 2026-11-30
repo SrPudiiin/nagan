@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { getRace,emptySheet,normalizeResources,resourceTotals,sheetSchema,validateSheet,type Sheet } from './rules';
+import { progressionSchema } from './progression-model';
 const unavailable='Não foi possível acessar as fichas. O salvamento ainda não está disponível; tente novamente mais tarde.';
 const idSchema=z.object({id:z.string().uuid()});
 const statusSchema=z.enum(['draft','active','archived']);
@@ -16,7 +17,9 @@ export const getNaganSheet=createServerFn({method:'GET'}).middleware([requireSup
  if(result.error)throw new Error(unavailable);
  if(!result.data)throw new Error('Ficha não encontrada ou sem permissão de acesso.');
  const [history,profile,role]=await Promise.all([client.from('player_character_sheet_history').select('version,status,created_at').eq('sheet_id',data.id).order('version',{ascending:false}).limit(30),context.supabase.from('profiles').select('username').eq('id',context.userId).maybeSingle(),context.supabase.rpc('has_player_admin')]);
- return {row:{...result.data,sheet:sheetSchema.parse(result.data.sheet)},history:history.data??[],username:profile.data?.username??'Jogador',canEdit:result.data.owner_id===context.userId||Boolean(role.data)};
+ const progression=await client.from('player_progression').select('state').eq('sheet_id',data.id).single();
+ if(progression.error)throw new Error(unavailable);
+ return {row:{...result.data,sheet:{...sheetSchema.parse(result.data.sheet),progression:progressionSchema.parse(progression.data.state)}},history:history.data??[],username:profile.data?.username??'Jogador',canEdit:result.data.owner_id===context.userId||Boolean(role.data)};
 });
 export const saveNaganSheet=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(z.object({id:z.string().uuid().nullable(),version:z.number().int().nonnegative(),sheet:sheetSchema,status:statusSchema})).handler(async({data,context})=>{
  const client=context.supabase;
@@ -28,12 +31,14 @@ export const saveNaganSheet=createServerFn({method:'POST'}).middleware([requireS
   if(!row||(row.owner_id!==context.userId&&!admin))throw new Error('Você só pode alterar seus próprios personagens.');
   if(row.version!==data.version)throw new Error('Esta ficha foi alterada em outra janela. Reabra a ficha antes de salvar.');
   previous=sheetSchema.parse(row.sheet);previousStatus=row.status;
+  const p=await client.from('player_progression').select('state').eq('sheet_id',data.id).single();if(p.error)throw new Error(unavailable);previous.progression=progressionSchema.parse(p.data.state);
+  if(previousStatus!=='draft'&&!admin){for(const key of ['race','heritage','racialChoices','points','mutation','skills','proficiencies','ego'] as const){if(JSON.stringify(previous[key])!==JSON.stringify(data.sheet[key]))throw new Error('Use a seção Progressão para alterar capacidades após a criação.');}if(previous.progression.classGrade>0&&(previous.intendedClass!==data.sheet.intendedClass||previous.specialization!==data.sheet.specialization))throw new Error('Mudança de classe exige aprovação do mestre.');}
  }
  if(data.status!=='draft'){
   const errors=validateSheet(data.sheet);if(errors.length)throw new Error(errors.join(' '));
  }
  // Existing current resources are authoritative: increases never heal automatically.
- const sheet=normalizeResources({...data.sheet,resources:previous?.resources??null},previousStatus==='draft');
+ const sheet=normalizeResources({...data.sheet,progression:previous?.progression??progressionSchema.parse({}),resources:previous?.resources??null},previousStatus==='draft');
  const totals=resourceTotals(sheet);
  const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
  const adminClient=supabaseAdmin;
@@ -57,7 +62,7 @@ export const duplicateNaganSheet=createServerFn({method:'POST'}).middleware([req
  const {data:admin}=await context.supabase.rpc('has_player_admin');
  if(!row||(row.owner_id!==context.userId&&!admin))throw new Error('Você só pode duplicar seus próprios personagens.');
  const old=sheetSchema.parse(row.sheet);
- const copy={...old,identity:{...old.identity,name:old.identity.name.slice(0,110)+' (cópia)'},resources:null,step:0};
+ const copy={...old,progression:progressionSchema.parse({}),identity:{...old.identity,name:old.identity.name.slice(0,110)+' (cópia)'},resources:null,step:0};
  const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
  const result=await (supabaseAdmin).rpc('commit_nagan_sheet',{_actor:context.userId,_expected_version:0,_sheet:copy,_status:'draft',_resources:{}});
  if(result.error)throw new Error(unavailable);
