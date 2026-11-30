@@ -4,14 +4,15 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { ADMIN_SESSION_MS, recordSchema } from './player-rules';
 
 export const getPlayerWorld = createServerFn({method:'GET'}).middleware([requireSupabaseAuth]).handler(async ({context}) => {
-  const [records, members, profile, role] = await Promise.all([
+  const [records, members, profile, role, sheets] = await Promise.all([
     context.supabase.from('player_records').select('*').order('created_at'),
     context.supabase.from('player_party_members').select('*'),
     context.supabase.from('profiles').select('username').eq('id',context.userId).maybeSingle(),
     context.supabase.from('user_roles').select('expires_at').eq('user_id',context.userId).maybeSingle(),
+    context.supabase.from('player_character_sheets').select('id,record_id').eq('status','active'),
   ]);
   if(records.error || members.error || profile.error || role.error) throw new Error('Não foi possível consultar o sistema.');
-  return {records:records.data ?? [], members:members.data ?? [], username:profile.data?.username ?? 'Jogador', userId:context.userId, adminUntil:role.data?.expires_at ?? null};
+  return {records:records.data ?? [], members:members.data ?? [], sheets:sheets.data??[], username:profile.data?.username ?? 'Jogador', userId:context.userId, adminUntil:role.data?.expires_at ?? null};
 });
 
 export const unlockPlayerAdmin = createServerFn({method:'POST'}).middleware([requireSupabaseAuth])

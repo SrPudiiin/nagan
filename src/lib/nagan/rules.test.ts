@@ -22,6 +22,7 @@ describe('Nagan creation rules — editorial 0.19',()=>{
  it('rejects equipment above 30 Sols',()=>{const s=ready();s.inventory=[{id:'sword',quantity:4}];expect(validateSheet(s)).toContain('O equipamento supera o orçamento de 30 Sóis.');});
  it('does not restore current resources when maximum increases',()=>{const s=ready();s.resources={pv:10,pe:4,pk:3};s.points.VIG=4;expect(normalizeResources(s,false).resources).toEqual({pv:10,pe:4,pk:3});});
  it('Ego weapons have no conventional attributes or stamina',()=>{const s=emptySheet();s.race='13';expect(resourceTotals(s).pe).toBe(0);expect(resourceTotals(s).pk).toBe(5);expect(permanent(s,'VIG')).toBe(0);});
+ it('Ego Katana begins with profile integrity plus stage I bonuses',()=>{const s=emptySheet();s.race='13';s.ego.profile='Katana';expect(resourceTotals(s).pv).toBe(40);expect(resourceTotals(s).dur).toBe(55);expect(resourceTotals(s).rde).toBe(3);});
  it('restricts Ego class to Ego race',()=>{const s=ready();s.intendedClass='Arma de Ego';expect(validateSheet(s)).toContain('A classe Arma de Ego é exclusiva dessa raça.');});
  it('imports all 14 races and 9 classes with source text',()=>{expect(races.length).toBe(14);expect(classes.length).toBe(9);expect(races.find(r=>r.name==='Angelicais')?.traits).toContain('SEGUNDO NÚCLEO');});
 });

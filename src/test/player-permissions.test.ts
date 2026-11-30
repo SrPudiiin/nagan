@@ -39,4 +39,23 @@ describe.skipIf(!enabled)('Player backend permissions',()=>{
     expect(result.status).toBe(200);
     expect(await result.json()).toBe(false);
   });
+  it('players cannot write unvalidated sheets directly',async()=>{
+    const result=await request('player_character_sheets','POST',{owner_id:process.env['PLAYER_TEST_USER_ID'],sheet:{},status:'active'});
+    expect(result.status).toBe(403);
+  });
+  it('players cannot call the privileged sheet commit operation',async()=>{
+    const result=await request('rpc/commit_nagan_sheet','POST',{_actor:process.env['PLAYER_TEST_USER_ID'],_sheet:{},_status:'active'});
+    expect(result.status).toBe(403);
+  });
+  it('players cannot update another owners sheet directly',async()=>{
+    const result=await request(`player_character_sheets?id=eq.${process.env['PLAYER_OTHER_SHEET_ID']}`,'PATCH',{status:'active'});
+    // The hosted gateway may normalize a denied update to an empty readback.
+    if(result.status===200)expect(await result.json()).toEqual([]);
+    else expect(result.status).toBe(403);
+  });
+  it('players cannot read another owners draft',async()=>{
+    const result=await request(`player_character_sheets?id=eq.${process.env['PLAYER_OTHER_SHEET_ID']}&select=id`);
+    expect(result.status).toBe(200);
+    expect(await result.json()).toEqual([]);
+  });
 });
