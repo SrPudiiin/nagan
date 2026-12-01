@@ -55,7 +55,8 @@ export function validateSheet(s:Sheet):string[]{
  if(!race)errors.push('Escolha uma raça.');
  if(!getHeritage(s))errors.push('Escolha uma herança.');
  if(race?.choice&&(new Set(s.racialChoices).size!==2||s.racialChoices.length!==2))errors.push('Escolha dois atributos raciais distintos.');
- if(!isEgo(s)&&pointTotal(s)!==13)errors.push('Distribua exatamente 13 pontos de atributo.');
+ if(!isEgo(s)&&attributes.some(a=>permanent(s,a)>20))errors.push('Atributos permanentes não podem ultrapassar 20.');
+  if(!isEgo(s)&&pointTotal(s)!==13)errors.push('Distribua exatamente 13 pontos de atributo.');
  if(isEgo(s)&&pointTotal(s)!==0)errors.push('Armas de Ego não distribuem atributos.');
  if(s.race==='9'&&!(mutationOptions[s.heritage]??[]).includes(s.mutation))errors.push('Escolha uma manifestação da mutação.');
  if(new Set(s.skills).size!==skillCount(s)||s.skills.some(k=>!skills.some(([name])=>name===k)))errors.push(`Escolha ${skillCount(s)} perícias distintas.`);

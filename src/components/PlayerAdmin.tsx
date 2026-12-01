@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useRouter } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -23,12 +24,14 @@ function newDraft(kind:Kind):Draft{return {kind,name:'',description:'',visibilit
 export function PlayerAdmin({world}:{world:PlayerWorld}){
   const [password,setPassword]=useState('');const [busy,setBusy]=useState(false);const [until,setUntil]=useState(world.adminUntil);const [category,setCategory]=useState<string>('character');const [draft,setDraft]=useState<Draft|null>(null);const [deleting,setDeleting]=useState<PlayerRecord|null>(null);
   const unlock=useServerFn(unlockPlayerAdmin);const lock=useServerFn(lockPlayerAdmin);const save=useServerFn(savePlayerRecord);const remove=useServerFn(deletePlayerRecord);const qc=useQueryClient();
+  const exit=useRef(()=>lock().then(()=>qc.invalidateQueries({queryKey:['player-world']})));
+  const router=useRouter();
   const active=!!until&&new Date(until).getTime()>Date.now();
   async function refresh(){await qc.invalidateQueries({queryKey:['player-world']});}
   async function act(fn:()=>Promise<unknown>,message:string){setBusy(true);try{await fn();await refresh();toast.success(message);}catch(e){toast.error(e instanceof Error?e.message:'Não foi possível concluir.');}finally{setBusy(false);}}
   useEffect(()=>{if(!until)return;const timer=setTimeout(()=>{setUntil(null);void refresh();toast.info('Sessão administrativa encerrada.');},Math.max(0,new Date(until).getTime()-Date.now()));return()=>clearTimeout(timer);},[until]);
   // Leaving ADM revokes the server-side role, including browser back navigation.
-  useEffect(()=>()=>{void lock().then(()=>qc.invalidateQueries({queryKey:['player-world']}));},[lock,qc]);
+  useEffect(()=>router.subscribe('onBeforeNavigate',event=>{if(event.fromLocation?.pathname==='/adm'&&event.toLocation.pathname!=='/adm')void exit.current();}),[router]);
   async function submitPassword(e:FormEvent){e.preventDefault();await act(async()=>{const result=await unlock({data:{password}});setPassword('');setUntil(result.expires_at);},'Acesso administrativo liberado.');}
   if(!active)return <div className="flex justify-center py-8"><form onSubmit={submitPassword} className="admin-gate w-full max-w-md border border-border p-7 text-center"><LockKeyhole className="mx-auto mb-6 text-primary" size={38} strokeWidth={1}/><p className="font-mono text-[10px] text-term-warn">RESTRICTED ACCESS</p><h2 className="mt-3 text-3xl">Identificação do mestre</h2><p className="mt-3 text-sm text-muted-foreground">Sessão administrativa bloqueada.</p><label className="mt-7 block text-left text-xs text-primary">SENHA DE ACESSO<Input className="mt-2" aria-label="Senha administrativa" type="password" autoComplete="off" required value={password} onChange={e=>setPassword(e.target.value)}/></label><Button className="mt-5 w-full" disabled={busy} type="submit"><ShieldCheck/>{busy?'Verificando...':'Desbloquear painel'}</Button></form></div>;
   const kind=(category==='ranking'?'character':category) as Kind;const rows=world.records.filter(r=>r.kind===kind);
@@ -36,8 +39,8 @@ export function PlayerAdmin({world}:{world:PlayerWorld}){
   const navigation=<>    <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-y border-term-ok/30 py-4"><span className="flex items-center gap-2 text-sm text-term-ok"><ShieldCheck size={18}/> SESSÃO ADMINISTRATIVA ATIVA <span className="text-xs text-muted-foreground">até {new Date(until??'').toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</span></span><Button variant="outline" size="sm" disabled={busy} onClick={()=>void act(async()=>{await lock();setUntil(null);},'Painel bloqueado.')}><Lock/> Bloquear painel</Button></div>
     <div className="mb-6 flex flex-wrap gap-2">{categories.map(([key,label])=><Button key={key} variant={category===key?'default':'outline'} onClick={()=>setCategory(key)}>{label}</Button>)}</div>
 </>;
-  if(category==='ranking')return <>{navigation}<RankingManager/></>;
-  if(category==='progression')return <>{navigation}<ProgressionApprovals/></>;
+  if(category==='ranking')return <>{navigation}<Suspense fallback={<p className="text-primary">Consultando Ranking...</p>}><RankingManager/></Suspense></>;
+  if(category==='progression')return <>{navigation}<Suspense fallback={<p className="text-primary">Consultando solicitações...</p>}><ProgressionApprovals/></Suspense></>;
   return <>{navigation}
     <div className="mb-5 flex items-center justify-between"><span className="font-mono text-xs text-muted-foreground">{rows.length} REGISTROS / INCLUINDO OCULTOS</span><Button onClick={()=>setDraft(newDraft(kind))}><Plus/> Novo registro</Button></div>
     {!rows.length?<EmptyRecords text="Nenhum registro cadastrado."/>:<div className="overflow-x-auto"><table className="system-table w-full text-left"><thead><tr><th>REGISTRO</th><th>VISIBILIDADE</th><th className="text-right">AÇÕES</th></tr></thead><tbody>{rows.map(row=><tr key={row.id}><td className="break-words">{row.name}</td><td>{<span className={row.visibility==='hidden'?'text-term-warn':'text-term-ok'}>{row.visibility==='hidden'?'OCULTO':'PÚBLICO'}</span>}</td><td><div className="flex justify-end gap-1"><Button title="Editar" aria-label={`Editar ${row.name}`} size="icon" variant="ghost" onClick={()=>setDraft(row)}><Pencil/></Button><Button title="Alterar visibilidade" aria-label={`Alterar visibilidade de ${row.name}`} size="icon" variant="ghost" disabled={busy} onClick={()=>void act(()=>save({data:{...row,kind:row.kind as Kind,status:row.status as 'available',visibility:row.visibility==='public'?'hidden':'public'}}),'Visibilidade atualizada.')} >{row.visibility==='public'?<Eye/>:<EyeOff/>}</Button><Button title="Excluir" aria-label={`Excluir ${row.name}`} size="icon" variant="ghost" className="text-destructive" onClick={()=>setDeleting(row)}><Trash2/></Button></div></td></tr>)}</tbody></table></div>}

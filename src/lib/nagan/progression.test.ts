@@ -1,0 +1,35 @@
+import { describe,it,expect } from 'vitest';
+import { emptySheet,normalizeResources,permanent,resourceTotals } from './rules';
+import { emptyProgression,attributeCost,levelCost,classHearts } from './progression-model';
+import { planInvestment,investmentSchema,techniques } from './progression';
+function sheet(){const s=emptySheet();s.race='1';s.heritage='0';s.points={FOR:4,AGI:1,VIG:2,INT:4,ESP:1,COR:1};s.skills=['Atletismo'];s.proficiencies=['Armas Leves'];s.progression=emptyProgression();return s;}
+const input=(kind:string,name:string,target=1,extra:Record<string,unknown>={})=>investmentSchema.parse({kind,name,target,...extra});
+describe('Progressão — atualização de Nagan',()=>{
+ it('keeps 13 creation points independent from progress investments',()=>{const s=sheet();const p=planInvestment(s,input('attribute','FOR',7));expect(p.pa).toBe(5);expect(s.points.FOR).toBe(4);expect(permanent({...s,progression:p.state},'FOR')).toBe(7);});
+ it('charges the reached attribute band for 1 through 5',()=>expect(attributeCost(0,5)).toBe(5));
+ it('charges 2 PA per reached value 6 through 10',()=>expect(attributeCost(5,10)).toBe(10));
+ it('charges 3 PA per reached value 11 through 15',()=>expect(attributeCost(10,15)).toBe(15));
+ it('charges 4 PA per reached value 16 through 20',()=>expect(attributeCost(15,20)).toBe(20));
+ it('rejects permanent attributes above 20',()=>expect(()=>attributeCost(19,21)).toThrow());
+ it('does not heal PV, PE or PK when maxima increase',()=>{const s=sheet();s.resources={pv:10,pe:2,pk:1};const p=planInvestment(s,input('attribute','VIG',4));const updated=normalizeResources({...s,progression:p.state},false);expect(updated.resources).toEqual({pv:10,pe:2,pk:1});expect(resourceTotals(updated).pv).toBe(50);});
+ it('charges 6 PT from untrained to master',()=>expect(levelCost('skill',0,3)).toBe(6));
+ it('does not charge the free trained degree again',()=>expect(planInvestment(sheet(),input('skill','Atletismo',3)).pt).toBe(5));
+ it('rejects skill degrees beyond Master',()=>expect(()=>levelCost('skill',1,4)).toThrow());
+ it('charges 2 PT for a new proficiency',()=>expect(planInvestment(sheet(),input('proficiency','Escudos')).pt).toBe(2));
+ it('rejects reacquiring a free proficiency',()=>expect(()=>planInvestment(sheet(),input('proficiency','Armas Leves'))).toThrow());
+ it('charges Karma III directly 6 PT',()=>{const s=sheet();if(s.progression)s.progression.attributes['INT']=1;expect(planInvestment(s,input('karma','Cura de Karma',3)).pt).toBe(6);});
+ it('charges Karma I to III only 5 PT',()=>expect(levelCost('karma',1,3)).toBe(5));
+ it('charges Karma II to III only 3 PT',()=>expect(levelCost('karma',2,3)).toBe(3));
+ it('requires permanent INT 5 for Karma III',()=>{const s=sheet();s.points.INT=3;expect(()=>planInvestment(s,input('karma','Cura de Karma',3))).toThrow('Inteligência');});
+ it('preserves all four trees and sixteen Karma techniques',()=>{const karma=techniques.filter(t=>t.kind==='karma');expect(karma.length).toBe(16);expect(new Set(karma.map(t=>t.tree)).size).toBe(4);});
+ it('charges Unique total costs 2/5/9/15/25',()=>expect([1,2,3,4,5].map(n=>levelCost('unique',0,n))).toEqual([2,5,9,15,25]));
+ it('charges only 10 PT for Unique IV to V',()=>expect(levelCost('unique',4,5)).toBe(10));
+ it('requires master approval for unique abilities',()=>expect(planInvestment(sheet(),input('unique','Luz',1,{description:'Protege um aliado.'})).approval).toBe(true));
+ it('allows only one Unique Pico',()=>{const s=sheet();if(s.progression){s.progression.attributes['INT']=5;s.progression.abilities=[{id:'pico',kind:'unique',name:'Pico existente',level:5,description:'Teste',cost:25}];}expect(()=>planInvestment(s,input('unique','Outro Pico',5,{description:'Teste'}))).toThrow('apenas uma');});
+ it('requires approved complexity ranges for custom physical techniques',()=>expect(()=>planInvestment(sheet(),input('physical','Nova técnica',1,{description:'Teste',complexity:'Simples',cost:3}))).toThrow('faixa'));
+ it('requires master approval for a custom physical technique',()=>expect(planInvestment(sheet(),input('physical','Nova técnica',1,{description:'Teste',complexity:'Avançada',cost:6})).approval).toBe(true));
+ it('charges official physical cost without conventional levels',()=>{const p=planInvestment(sheet(),input('physical','Golpe Preciso'));expect(p.pt).toBe(2);expect(p.state.abilities[0]?.level).toBe(1);});
+ it('uses COR class thresholds 5/10/15/20',()=>expect(classHearts).toEqual([0,5,10,15,20]));
+ it('class manifestation costs no PT and still needs approval',()=>{const s=sheet();s.intendedClass='Espadachim';if(s.progression)s.progression.attributes['COR']=4;const p=planInvestment(s,input('class','Espadachim',1));expect(p.pt).toBe(0);expect(p.approval).toBe(true);});
+ it('Ego never invests conventional PA',()=>{const s=sheet();s.race='13';expect(()=>planInvestment(s,input('attribute','FOR',1))).toThrow();});
+});
