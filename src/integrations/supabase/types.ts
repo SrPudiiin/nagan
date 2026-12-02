@@ -20,6 +20,7 @@ export type Database = {
           user_id: string
           window_started: string
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           user_id: string
@@ -37,16 +38,17 @@ export type Database = {
           actor_id: string
           created_at: string
           id: string
-          sheet: Json
+          sheet: NonNullable<Json>
           sheet_id: string
           status: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           actor_id: string
           created_at?: string
           id?: string
-          sheet: Json
+          sheet: NonNullable<Json>
           sheet_id: string
           status: string
           version: number
@@ -55,7 +57,7 @@ export type Database = {
           actor_id?: string
           created_at?: string
           id?: string
-          sheet?: Json
+          sheet?: NonNullable<Json>
           sheet_id?: string
           status?: string
           version?: number
@@ -75,16 +77,17 @@ export type Database = {
           id: string
           owner_id: string
           record_id: string | null
-          sheet: Json
+          sheet: NonNullable<Json>
           status: string
           updated_at: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           id?: string
           owner_id: string
           record_id?: string | null
-          sheet?: Json
+          sheet?: NonNullable<Json>
           status?: string
           updated_at?: string
           version?: number
@@ -93,7 +96,7 @@ export type Database = {
           id?: string
           owner_id?: string
           record_id?: string | null
-          sheet?: Json
+          sheet?: NonNullable<Json>
           status?: string
           updated_at?: string
           version?: number
@@ -114,6 +117,7 @@ export type Database = {
           id: string
           party_id: string
         }
+        ComputedFields: never
         Insert: {
           character_id: string
           id?: string
@@ -151,9 +155,10 @@ export type Database = {
           pt_received: number
           pt_spent: number
           sheet_id: string
-          state: Json
+          state: NonNullable<Json>
           version: number
         }
+        ComputedFields: never
         Insert: {
           allow_manual?: boolean
           pa?: number
@@ -163,7 +168,7 @@ export type Database = {
           pt_received?: number
           pt_spent?: number
           sheet_id: string
-          state?: Json
+          state?: NonNullable<Json>
           version?: number
         }
         Update: {
@@ -175,7 +180,7 @@ export type Database = {
           pt_received?: number
           pt_spent?: number
           sheet_id?: string
-          state?: Json
+          state?: NonNullable<Json>
           version?: number
         }
         Relationships: [
@@ -192,7 +197,7 @@ export type Database = {
         Row: {
           actor_id: string
           created_at: string
-          details: Json
+          details: NonNullable<Json>
           id: string
           kind: string
           pa_after: number
@@ -203,10 +208,11 @@ export type Database = {
           request_id: string
           sheet_id: string
         }
+        ComputedFields: never
         Insert: {
           actor_id: string
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           id?: string
           kind: string
           pa_after: number
@@ -220,7 +226,7 @@ export type Database = {
         Update: {
           actor_id?: string
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           id?: string
           kind?: string
           pa_after?: number
@@ -246,17 +252,18 @@ export type Database = {
           created_at: string
           id: string
           owner_id: string
-          payload: Json
+          payload: NonNullable<Json>
           review_note: string
           reviewer_id: string | null
           sheet_id: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
           owner_id: string
-          payload: Json
+          payload: NonNullable<Json>
           review_note?: string
           reviewer_id?: string | null
           sheet_id: string
@@ -266,7 +273,7 @@ export type Database = {
           created_at?: string
           id?: string
           owner_id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           review_note?: string
           reviewer_id?: string | null
           sheet_id?: string
@@ -303,6 +310,7 @@ export type Database = {
           title: string
           unranker: boolean
         }
+        ComputedFields: never
         Insert: {
           class_name?: string
           continent?: string
@@ -358,17 +366,18 @@ export type Database = {
           actor_id: string
           created_at: string
           description: string
-          evaluation: Json
+          evaluation: NonNullable<Json>
           id: string
           name: string
           result: string
           undo_of: string | null
         }
+        ComputedFields: never
         Insert: {
           actor_id: string
           created_at?: string
           description?: string
-          evaluation?: Json
+          evaluation?: NonNullable<Json>
           id: string
           name: string
           result?: string
@@ -378,7 +387,7 @@ export type Database = {
           actor_id?: string
           created_at?: string
           description?: string
-          evaluation?: Json
+          evaluation?: NonNullable<Json>
           id?: string
           name?: string
           result?: string
@@ -409,6 +418,7 @@ export type Database = {
           title_after: string
           title_before: string
         }
+        ComputedFields: never
         Insert: {
           actor_id: string
           created_at?: string
@@ -462,6 +472,7 @@ export type Database = {
           read_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           history_id: string
@@ -507,6 +518,7 @@ export type Database = {
           status: string
           visibility: string
         }
+        ComputedFields: never
         Insert: {
           additional_info?: string
           category?: string
@@ -555,6 +567,7 @@ export type Database = {
           id: string
           username: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id: string
@@ -574,6 +587,7 @@ export type Database = {
           role: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           expires_at?: string
           id?: string
@@ -643,7 +657,7 @@ export type Database = {
         Args: { _actor: string; _id: string }
         Returns: undefined
       }
-      has_player_admin: { Args: never; Returns: boolean }
+      has_player_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       ranking_title: {
         Args: { _position: number; _recognized: boolean; _unranker: boolean }
         Returns: string

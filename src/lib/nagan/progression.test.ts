@@ -1,4 +1,5 @@
 import { describe,it,expect } from 'vitest';
+import { classPackage } from './class-packages';
 import { emptySheet,normalizeResources,permanent,resourceTotals } from './rules';
 import { emptyProgression,attributeCost,levelCost,classHearts } from './progression-model';
 import { planInvestment,investmentSchema,techniques } from './progression';
@@ -32,4 +33,5 @@ describe('Progressão — atualização de Nagan',()=>{
  it('uses COR class thresholds 5/10/15/20',()=>expect(classHearts).toEqual([0,5,10,15,20]));
  it('class manifestation costs no PT and still needs approval',()=>{const s=sheet();s.intendedClass='Espadachim';if(s.progression)s.progression.attributes['COR']=4;const p=planInvestment(s,input('class','Espadachim',1));expect(p.pt).toBe(0);expect(p.approval).toBe(true);});
  it('Ego never invests conventional PA',()=>{const s=sheet();s.race='13';expect(()=>planInvestment(s,input('attribute','FOR',1))).toThrow();});
+ it('grants only the approved class package and chosen specialization',()=>{const granted=classPackage('Espadachim','Lâmina Relâmpago',2).join('\n');expect(granted).toContain('Domínio da Espada');expect(granted).toContain('Passo Cortante');expect(granted).not.toContain('Corte Transcendente');expect(granted).not.toContain('Lâmina Demolidora');});
 });
