@@ -8,6 +8,7 @@ describe('Ranking Mundial — PR',()=>{
  it('preserves former positions on new ties',()=>expect(projectedRanking(rows,[{id:'b',delta:10}])[1]?.position).toBe(2));
  it('uses registration order for new tied participants',()=>expect(rankCharacters([{id:'b',pr:5,position:null,registration:2},{id:'a',pr:5,position:null,registration:1}])[0]?.id).toBe('a'));
  it('requires recognized Player before official ranking',()=>expect(projectedRanking([{...rows[0],id:'x',pr:100,position:null,registration:1,listed:true,recognized:false,unranker:false}],[])[0]?.position).toBe(null));
+ it('does not project hidden characters into public positions',()=>expect(projectedRanking([{id:'hidden',pr:100,position:1,registration:1,listed:true,recognized:true,unranker:false,rankEligible:false}],[])[0]?.position).toBe(null));
  it('assigns Rank 1 only to first position',()=>expect(rankingTitle(true,false,1)).toBe('Rank 1'));
  it('assigns High Ranker up to position 10',()=>expect(rankingTitle(true,false,10)).toBe('High Ranker'));
  it('assigns Ranker from 11 through 100',()=>{expect(rankingTitle(true,false,11)).toBe('Ranker');expect(rankingTitle(true,false,100)).toBe('Ranker');});

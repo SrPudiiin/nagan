@@ -10,7 +10,7 @@
 - [x] Build ten-step autosaved wizard, personal list and basic sheet; connect existing registry and Parties.
 - [x] Verify a normal player's creation, ownership, archive and Party flows on desktop and mobile.
 ## Atualização — Progressão e Ranking
-- [ ] Regras e saldos PA/PT, investimentos seguros, aprovações e histórico.
-- [ ] Ranking por PR, cadastro, administração, histórico e notificações.
-- [ ] IA com prévias e confirmação administrativa.
-- [ ] Verificar regras, permissões e fluxos reais.
+- [x] Regras e saldos PA/PT, investimentos seguros, aprovações e histórico.
+- [x] Ranking por PR, cadastro, administração, histórico e notificações.
+- [x] IA com prévias e confirmação administrativa.
+- [x] Verificar regras, permissões e fluxos reais.
