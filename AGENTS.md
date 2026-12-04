@@ -21,3 +21,4 @@
 - Progression balances and purchases are authoritative in `player_progression`; pure cost planning feeds a service-only optimistic, row-locked atomic RPC. Why: prevents forged sheet edits, duplicate spending and resource healing.
 - Ranking participants and audit events are separate from character registry; a globally serialized RPC recomputes stable PR positions and indirect notifications. Why: PR must never depend on combat resources or manual positions.
 - AI ranking calls remain inside authenticated admin server functions, validated against strict structured outputs before preview and explicit commit. Why: suggestions must not change persisted scores without approval.
+- Ranking comparison filters use RLS-visible sheet class grades and registry Party references through the existing ranking query, with pure tested filtering that preserves global positions. Why: avoids duplicated character data and private membership exposure.

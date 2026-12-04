@@ -5,8 +5,17 @@ import { rankingChangeSchema,evaluationSchema } from './ranking';
 import { races,classes,sheetSchema } from './nagan/rules';
 export const getRanking=createServerFn({method:'GET'}).middleware([requireSupabaseAuth]).handler(async({context})=>{
  const [r,p,n,h,a]=await Promise.all([context.supabase.from('player_ranking').select('*').order('position',{nullsFirst:false}).order('registration'),context.supabase.from('profiles').select('username').eq('id',context.userId).single(),context.supabase.from('player_ranking_notifications').select('*,player_ranking_history(*)').order('created_at',{ascending:false}).limit(50),context.supabase.from('player_ranking_history').select('*').order('created_at').limit(5000),context.supabase.rpc('has_player_admin')]);
- if(r.error||n.error||h.error)throw new Error('Não foi possível consultar o Ranking.');const records=await context.supabase.from('player_records').select('id,name,owner_id,visibility').eq('kind','character');
- return {rows:(r.data??[]).map(row=>({...row,rankEligible:row.record_id===null||(records.data??[]).some(record=>record.id===row.record_id&&record.visibility==='public')})),history:h.data??[],notifications:n.data??[],username:p.data?.username??'Jogador',userId:context.userId,admin:Boolean(a.data),records:records.data??[]};
+  if(r.error||n.error||h.error)throw new Error('Não foi possível consultar o Ranking.');
+  const [records,parties,members,sheets]=await Promise.all([
+    context.supabase.from('player_records').select('id,name,owner_id,visibility').eq('kind','character'),
+    context.supabase.from('player_records').select('id,name').eq('kind','party').order('name'),
+    context.supabase.from('player_party_members').select('character_id,party_id'),
+    context.supabase.from('player_character_sheets').select('record_id,sheet').eq('status','active').not('record_id','is',null),
+  ]);
+  if(records.error||parties.error||members.error||sheets.error)throw new Error('Não foi possível consultar os filtros do Ranking.');
+  const grades=new Map((sheets.data??[]).map(s=>{const parsed=sheetSchema.safeParse(s.sheet);return [s.record_id,parsed.success?parsed.data.progression?.classGrade??0:null] as const;}));
+  const visibleParties=new Set((parties.data??[]).map(p=>p.id));
+  return {rows:(r.data??[]).map(row=>({...row,classGrade:row.record_id?grades.get(row.record_id)??null:null,partyIds:(members.data??[]).filter(m=>m.character_id===row.record_id&&visibleParties.has(m.party_id)).map(m=>m.party_id),rankEligible:row.record_id===null||(records.data??[]).some(record=>record.id===row.record_id&&record.visibility==='public')})),parties:parties.data??[],history:h.data??[],notifications:n.data??[],username:p.data?.username??'Jogador',userId:context.userId,admin:Boolean(a.data),records:records.data??[]};
 });
 export const commitRanking=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(z.object({eventId:z.string().uuid(),name:z.string().trim().min(1).max(200),description:z.string().max(10000).default(''),result:z.string().max(2000).default(''),changes:z.array(rankingChangeSchema).max(100),undoOf:z.string().uuid().optional()})).handler(async({data,context})=>{
  const a=await context.supabase.rpc('has_player_admin');if(!a.data)throw new Error('Sessão administrativa bloqueada ou expirada.');

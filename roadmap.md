@@ -14,3 +14,6 @@
 - [x] Ranking por PR, cadastro, administração, histórico e notificações.
 - [x] IA com prévias e confirmação administrativa.
 - [x] Verificar regras, permissões e fluxos reais.
+## Filtros do Ranking
+- [x] Acrescentar filtros combináveis de classe, grau de classe e Party com dados existentes.
+- [x] Testar filtragem e conferir controles do Ranking autenticado em computador e celular; não há participantes reconhecidos nem Parties visíveis para conferir resultados reais.
