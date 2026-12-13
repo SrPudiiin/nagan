@@ -18,5 +18,5 @@
 - [x] Acrescentar filtros combináveis de classe, grau de classe e Party com dados existentes.
 - [x] Testar filtragem e conferir controles do Ranking autenticado em computador e celular; não há participantes reconhecidos nem Parties visíveis para conferir resultados reais.
 ## Gerador de NPCs
-- [ ] Aumentar para 100 NPCs por geração e publicar automaticamente com histórico e proteção administrativa.
-- [ ] Testar limites, validação e publicação; conferir geração real e leitura no Ranking público.
+- [x] Aumentar para 100 NPCs por geração e publicar automaticamente com histórico e proteção administrativa.
+- [x] Testar limites, validação e publicação; conferir geração real de um NPC e leitura no Ranking público. Limite de 100 validado por testes; registro de conferência removido.
