@@ -17,6 +17,7 @@
     "rolldown": "1.2.1"
   },
   "dependencies": {
+    "@dice-roller/rpg-dice-roller": "^5.5.4",
     "@hookform/resolvers": "^5.2.2",
     "@lovable.dev/ai-gateway": "^0.1.19",
     "@lovable.dev/cloud-auth-js": "^1.1.2",

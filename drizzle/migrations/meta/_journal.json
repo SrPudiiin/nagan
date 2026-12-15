@@ -50,6 +50,13 @@
       "when": 1796174502257,
       "tag": "0006_ranking_visibility_synchronization",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797353549781,
+      "tag": "0007_nagan_inventory_and_atomic_actions",
+      "breakpoints": true
     }
   ]
 }

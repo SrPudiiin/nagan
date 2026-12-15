@@ -20,3 +20,10 @@
 ## Gerador de NPCs
 - [x] Aumentar para 100 NPCs por geração e publicar automaticamente com histórico e proteção administrativa.
 - [x] Testar limites, validação e publicação; conferir geração real de um NPC e leitura no Ranking público. Limite de 100 validado por testes; registro de conferência removido.
+
+## Reestruturação da ficha e inventário
+- [ ] Auditar regras, catálogo e dados existentes; registrar pendências do livro.
+- [ ] Importar catálogo completo com fontes e separar modelos, instâncias, qualidade e material.
+- [ ] Persistir recursos, equipamentos e ações atomicamente, com permissões e histórico.
+- [ ] Integrar oito abas, perícias, inventário, equipamento, ataques, defesas e rolagens.
+- [ ] Verificar fórmulas, limites, preservação de dados e fluxos reais; apresentar relatório.

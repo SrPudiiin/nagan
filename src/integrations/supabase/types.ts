@@ -74,6 +74,7 @@ export type Database = {
       }
       player_character_sheets: {
         Row: {
+          combat_state: NonNullable<Json>
           id: string
           owner_id: string
           record_id: string | null
@@ -84,6 +85,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          combat_state?: NonNullable<Json>
           id?: string
           owner_id: string
           record_id?: string | null
@@ -93,6 +95,7 @@ export type Database = {
           version?: number
         }
         Update: {
+          combat_state?: NonNullable<Json>
           id?: string
           owner_id?: string
           record_id?: string | null
@@ -110,6 +113,113 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      player_item_catalog: {
+        Row: {
+          category: string
+          id: string
+          model: NonNullable<Json>
+          name: string
+          source_section: string
+        }
+        ComputedFields: never
+        Insert: {
+          category: string
+          id: string
+          model: NonNullable<Json>
+          name: string
+          source_section: string
+        }
+        Update: {
+          category?: string
+          id?: string
+          model?: NonNullable<Json>
+          name?: string
+          source_section?: string
+        }
+        Relationships: []
+      }
+      player_item_instances: {
+        Row: {
+          bound: boolean
+          dur: number
+          id: string
+          loaded: number
+          material: string
+          model_id: string
+          notes: string
+          profile: NonNullable<Json>
+          pv: number
+          quality: string
+          quantity: number
+          sheet_id: string
+          slot: string
+        }
+        ComputedFields: never
+        Insert: {
+          bound?: boolean
+          dur?: number
+          id?: string
+          loaded?: number
+          material?: string
+          model_id: string
+          notes?: string
+          profile: NonNullable<Json>
+          pv?: number
+          quality: string
+          quantity?: number
+          sheet_id: string
+          slot?: string
+        }
+        Update: {
+          bound?: boolean
+          dur?: number
+          id?: string
+          loaded?: number
+          material?: string
+          model_id?: string
+          notes?: string
+          profile?: NonNullable<Json>
+          pv?: number
+          quality?: string
+          quantity?: number
+          sheet_id?: string
+          slot?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_item_instances_sheet_id_fkey"
+            columns: ["sheet_id"]
+            isOneToOne: false
+            referencedRelation: "player_character_sheets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      player_item_properties: {
+        Row: {
+          definition: NonNullable<Json>
+          description: string
+          id: string
+          name: string
+          source_section: string
+        }
+        ComputedFields: never
+        Insert: {
+          definition: NonNullable<Json>
+          description: string
+          id: string
+          name: string
+          source_section: string
+        }
+        Update: {
+          definition?: NonNullable<Json>
+          description?: string
+          id?: string
+          name?: string
+          source_section?: string
+        }
+        Relationships: []
       }
       player_party_members: {
         Row: {
@@ -561,6 +671,45 @@ export type Database = {
         }
         Relationships: []
       }
+      player_sheet_actions: {
+        Row: {
+          actor_id: string
+          created_at: string
+          details: NonNullable<Json>
+          id: string
+          kind: string
+          label: string
+          sheet_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          created_at?: string
+          details: NonNullable<Json>
+          id: string
+          kind: string
+          label: string
+          sheet_id: string
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          details?: NonNullable<Json>
+          id?: string
+          kind?: string
+          label?: string
+          sheet_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_sheet_actions_sheet_id_fkey"
+            columns: ["sheet_id"]
+            isOneToOne: false
+            referencedRelation: "player_character_sheets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string
@@ -646,6 +795,22 @@ export type Database = {
           _name: string
           _result: string
           _undo_of?: string
+        }
+        Returns: undefined
+      }
+      commit_player_sheet_action: {
+        Args: {
+          _actor: string
+          _combat: Json
+          _details: Json
+          _items: Json
+          _kind: string
+          _label: string
+          _request_id: string
+          _resources: Json
+          _sheet: Json
+          _sheet_id: string
+          _version: number
         }
         Returns: undefined
       }
