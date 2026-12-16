@@ -14,7 +14,10 @@ describe('Progressão — atualização de Nagan',()=>{
  it('rejects permanent attributes above 20',()=>expect(()=>attributeCost(19,21)).toThrow());
  it('does not heal PV, PE or PK when maxima increase',()=>{const s=sheet();s.resources={pv:10,pe:2,pk:1};const p=planInvestment(s,input('attribute','VIG',4));const updated=normalizeResources({...s,progression:p.state},false);expect(updated.resources).toEqual({pv:10,pe:2,pk:1});expect(resourceTotals(updated).pv).toBe(50);});
  it('charges 6 PT from untrained to master',()=>expect(levelCost('skill',0,3)).toBe(6));
- it('does not charge the free trained degree again',()=>expect(planInvestment(sheet(),input('skill','Atletismo',3)).pt).toBe(5));
+ it('does not charge the free trained degree again',()=>expect(planInvestment(sheet(),input('skill','Atletismo',2)).pt).toBe(2));
+ it('rejects skipping from trained to Expert',()=>expect(()=>planInvestment(sheet(),input('skill','Atletismo',3))).toThrow('próximo grau'));
+ it('charges 1 PT for the first skill degree',()=>expect(planInvestment(sheet(),input('skill','Medicina',1)).pt).toBe(1));
+ it('charges 3 PT from Experiente to Expert',()=>{const s=sheet();if(s.progression)s.progression.skills['Atletismo']=2;expect(planInvestment(s,input('skill','Atletismo',3)).pt).toBe(3);});
  it('rejects skill degrees beyond Master',()=>expect(()=>levelCost('skill',1,4)).toThrow());
  it('charges 2 PT for a new proficiency',()=>expect(planInvestment(sheet(),input('proficiency','Escudos')).pt).toBe(2));
  it('rejects reacquiring a free proficiency',()=>expect(()=>planInvestment(sheet(),input('proficiency','Armas Leves'))).toThrow());

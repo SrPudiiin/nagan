@@ -10,7 +10,7 @@ export function planInvestment(sheet:Sheet,input:Investment){
  if(input.kind==='attribute'){
   const a=attributes.find(a=>a===input.name);if(!a||isEgo(sheet))throw new Error('Atributo convencional indisponível.');current=permanent(sheet,a);pa=attributeCost(current,input.target);next.attributes[a]=(state.attributes[a]??0)+input.target-current;
  }else if(input.kind==='skill'){
-  if(!skills.some(([name])=>name===input.name))throw new Error('Perícia inválida.');current=state.skills[input.name]??(sheet.skills.includes(input.name)?1:0);pt=levelCost('skill',current,input.target);next.skills[input.name]=input.target;
+  if(!skills.some(([name])=>name===input.name))throw new Error('Perícia inválida.');current=state.skills[input.name]??(sheet.skills.includes(input.name)?1:0);if(input.target!==current+1)throw new Error('Evolua somente para o próximo grau de perícia.');pt=levelCost('skill',current,input.target);next.skills[input.name]=input.target;
  }else if(input.kind==='proficiency'){
   if(!proficiencies.includes(input.name))throw new Error('Proficiência inválida.');if(sheet.proficiencies.includes(input.name)||state.proficiencies.includes(input.name))throw new Error('Proficiência já adquirida.');pt=2;next.proficiencies.push(input.name);
  }else if(input.kind==='class'){

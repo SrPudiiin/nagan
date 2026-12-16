@@ -14,7 +14,7 @@ import { attributes,attributeNames,permanent,skills,proficiencies,isEgo,resource
 import { classPackage } from '@/lib/nagan/class-packages';
 import { classHearts } from '@/lib/nagan/progression-model';
 export const progressionOptions=(id:string)=>queryOptions({queryKey:['progression',id],queryFn:()=>getProgression({data:{id}}),staleTime:0});
-const gradeNames=['Destreinado','Treinado','Especialista','Mestre'];const classNames=['Não manifestada','Manifestação','Consolidação','Maestria','Plenitude'];
+const gradeNames=['Destreinado','Treinado','Experiente','Expert'];const classNames=['Não manifestada','Manifestação','Consolidação','Maestria','Plenitude'];
 export function ProgressionPanel({id,sheet,canEdit,draft}:{id:string;sheet:Sheet;canEdit:boolean;draft:boolean}){
  const {data}=useSuspenseQuery(progressionOptions(id));const p=data.account;const s={...sheet,progression:p.state};const qc=useQueryClient(),change=useServerFn(changeProgression);
  const [busy,setBusy]=useState(false),[resource,setResource]=useState<{name:'PA'|'PT';sign:number}|null>(null),[amount,setAmount]=useState(1),[reason,setReason]=useState(''),[investment,setInvestment]=useState<Investment|null>(null);

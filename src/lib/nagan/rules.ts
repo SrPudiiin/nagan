@@ -3,6 +3,7 @@ import catalog from './catalog.json';
 import weaponProfiles from './weapon-profiles.json';
 import { equipment, mutationOptions } from './equipment';
 import { progressionSchema } from './progression-model';
+import { bonusSchema } from './combat-model';
 export const races = catalog.races;
 export const classes = catalog.classes;
 export { weaponProfiles };
@@ -27,6 +28,7 @@ export const sheetSchema = z.object({
  resources:z.object({pv:z.number().int().nonnegative(),pe:z.number().int().nonnegative(),pk:z.number().int().nonnegative()}).nullable(),
  step:z.number().int().min(0).max(9),
  progression:progressionSchema.optional(),
+ equipmentEffects:z.array(bonusSchema).optional(),
 });
 export type Sheet = z.infer<typeof sheetSchema>;
 export function emptySheet(player=''):Sheet {
@@ -44,7 +46,9 @@ export function resourceTotals(s:Sheet){
  const racialPV=s.race==='4'||s.race==='5'?5:0;
  const racialPK=s.race==='8'?10:s.race==='9'&&s.heritage==='1'&&s.mutation==='Núcleo Expandido'?5:0;
  const profile=weaponProfiles.find(p=>p.name===s.ego.profile);
- return {pv:isEgo(s)?profile?profile.pv+10:0:30+5*vig+racialPV,pe:isEgo(s)?0:Math.floor(9+1.5*vig),pk:isEgo(s)?5:5*esp+racialPK,ca:isEgo(s)?10:10+agi,movement:isEgo(s)?null:5+agi/2,load:isEgo(s)?null:20+5*forc,initiative:isEgo(s)?null:agi,racialPV,racialPK,dur:isEgo(s)&&profile?profile.dur+20:null,rde:isEgo(s)&&profile?profile.rde+1:null};
+  const bonus=(stat:string)=>{const groups=new Map<string,number>();for(const b of s.equipmentEffects??[]){if(b.stat===stat)groups.set(b.group,Math.max(groups.get(b.group)??-Infinity,b.value));}return [...groups.values()].reduce((n,v)=>n+v,0);};
+  const stage=s.progression?.egoStage??'';const egoBonus=/III|Desperto/.test(stage)?{pv:50,dur:70,rde:3}:/II|Pré-Liberação/.test(stage)?{pv:25,dur:40,rde:2}:{pv:10,dur:20,rde:1};
+  return {pv:Math.max(0,(isEgo(s)?profile?profile.pv+egoBonus.pv:0:30+5*vig+racialPV)+bonus('pv')),pe:isEgo(s)?0:Math.max(0,Math.floor(9+1.5*vig)+bonus('pe')),pk:Math.max(0,(isEgo(s)?5:5*esp+racialPK)+bonus('pk')),ca:(isEgo(s)?10:10+agi)+bonus('ca'),movement:isEgo(s)?null:Math.max(0,5+agi/2+bonus('movement')),load:isEgo(s)?null:20+5*forc,initiative:isEgo(s)?null:agi,racialPV,racialPK,dur:isEgo(s)&&profile?profile.dur+egoBonus.dur:null,rde:isEgo(s)&&profile?profile.rde+egoBonus.rde:null,rdPhysical:bonus('rdPhysical'),rdEnergy:bonus('rdEnergy')};
 }
 export function equipmentCost(s:Sheet) {return Math.round(s.inventory.reduce((sum,row)=>sum+(equipment.find(e=>e.id===row.id)?.price??0)*row.quantity,0)*100)/100;}
 export function money(s:Sheet) {const spent=equipmentCost(s);return {spent,remaining:30-spent,cash:5+Math.min(10,Math.max(0,30-spent))};}

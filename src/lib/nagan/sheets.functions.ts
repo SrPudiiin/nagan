@@ -38,7 +38,7 @@ export const saveNaganSheet=createServerFn({method:'POST'}).middleware([requireS
   const errors=validateSheet(data.sheet);if(errors.length)throw new Error(errors.join(' '));
  }
  // Existing current resources are authoritative: increases never heal automatically.
- const sheet=normalizeResources({...data.sheet,progression:previous?.progression??progressionSchema.parse({}),resources:previous?.resources??null},previousStatus==='draft');
+  const sheet=normalizeResources({...data.sheet,equipmentEffects:previous?.equipmentEffects??[],progression:previous?.progression??progressionSchema.parse({}),resources:previous?.resources??null},previousStatus==='draft');
  const totals=resourceTotals(sheet);
  const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
  const adminClient=supabaseAdmin;
@@ -62,7 +62,7 @@ export const duplicateNaganSheet=createServerFn({method:'POST'}).middleware([req
  const {data:admin}=await context.supabase.rpc('has_player_admin');
  if(!row||(row.owner_id!==context.userId&&!admin))throw new Error('Você só pode duplicar seus próprios personagens.');
  const old=sheetSchema.parse(row.sheet);
- const copy={...old,progression:progressionSchema.parse({}),identity:{...old.identity,name:old.identity.name.slice(0,110)+' (cópia)'},resources:null,step:0};
+  const copy={...old,equipmentEffects:[],progression:progressionSchema.parse({}),identity:{...old.identity,name:old.identity.name.slice(0,110)+' (cópia)'},resources:null,step:0};
  const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
  const result=await (supabaseAdmin).rpc('commit_nagan_sheet',{_actor:context.userId,_expected_version:0,_sheet:copy,_status:'draft',_resources:{}});
  if(result.error)throw new Error(unavailable);
