@@ -5,6 +5,7 @@ import { actionSchema,combatStateSchema,itemSchema } from './combat-model';
 import { sheetSchema,resourceTotals,getRace } from './rules';
 import { progressionSchema } from './progression-model';
 import { applySheetAction } from './combat';
+import type { Json } from '@/integrations/supabase/types';
 export const getSheetCombat=createServerFn({method:'GET'}).middleware([requireSupabaseAuth]).inputValidator(z.object({id:z.string().uuid()})).handler(async({data,context})=>{
  const [s,i,h,a]=await Promise.all([context.supabase.from('player_character_sheets').select('owner_id,version,combat_state').eq('id',data.id).single(),context.supabase.from('player_item_instances').select('*').eq('sheet_id',data.id).order('id').limit(1000),context.supabase.from('player_sheet_actions').select('*').eq('sheet_id',data.id).order('created_at',{ascending:false}).limit(100),context.supabase.rpc('has_player_admin')]);
  if(s.error||i.error||h.error)throw new Error('Não foi possível consultar inventário e combate.');return {state:combatStateSchema.parse(s.data.combat_state),items:i.data.map(row=>itemSchema.parse(row)),history:h.data,admin:Boolean(a.data),canEdit:s.data.owner_id===context.userId||Boolean(a.data),version:s.data.version};
@@ -18,5 +19,5 @@ export const performSheetAction=createServerFn({method:'POST'}).middleware([requ
  const result=applySheetAction(sheet,i.data.map(row=>itemSchema.parse(row)),combatStateSchema.parse(s.data.combat_state),data,Boolean(a.data));
  const t=resourceTotals(result.sheet);const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
  const commit=await supabaseAdmin.rpc('commit_player_sheet_action',{_actor:context.userId,_sheet_id:data.sheetId,_version:data.version,_request_id:data.requestId,_kind:data.kind,_label:result.label,_details:JSON.parse(JSON.stringify(result.details)),_sheet:result.sheet,_combat:result.state,_items:result.items,_resources:{...t,raceName:getRace(result.sheet)?.name??'',pvCurrent:result.sheet.resources?.pv??t.pv,pkCurrent:result.sheet.resources?.pk??t.pk}});
- if(commit.error)throw new Error(commit.error.message);return {label:result.label,details:JSON.parse(JSON.stringify(result.details)) as Record<string,unknown>};
+ if(commit.error)throw new Error(commit.error.message);return {label:result.label,details:JSON.parse(JSON.stringify(result.details)) as Json};
 });
