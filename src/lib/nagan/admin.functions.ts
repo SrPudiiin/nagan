@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { attributes, sheetSchema, permanent, isEgo, normalizeResources, resourceTotals, getRace, type Attribute, type Sheet } from './rules';
 import { progressionSchema } from './progression-model';
 import { applyPointDelta, buildPointMovementDetails } from './progression-history';
+import { extractRollCard, ROLL_ACTION_KINDS } from './roll-card';
 
 // Aba ADM ampliada: PT/PA, atributos permanentes sem custo e exclusão forte.
 // Tudo exige admin temporário verificado no backend (has_player_admin) e as
@@ -129,7 +130,20 @@ export const adminAdjustPoints = createServerFn({ method: 'POST' })
       _details: details,
     });
     if (result.error) throw new Error(`Ajuste não gravado: aplique a migração 0011. (${result.error.message})`);
-    return { ok: true, pa: balanceBefore.pa + data.paDelta, pt: balanceBefore.pt + data.ptDelta };
+    // Confirma a gravação relendo o saldo: nunca reportar sucesso sem o
+    // banco mostrar o novo valor (feedback do Emanuel: ajuste "sumia").
+    const { data: after } = await context.supabase
+      .from('player_progression')
+      .select('pa,pt')
+      .eq('sheet_id', data.sheetId)
+      .maybeSingle();
+    const expected = { pa: balanceBefore.pa + data.paDelta, pt: balanceBefore.pt + data.ptDelta };
+    if (!after || after.pa !== expected.pa || after.pt !== expected.pt) {
+      throw new Error(
+        'Ajuste não confirmado no banco. Verifique se a migração 0011 foi aplicada no Lovable Cloud e tente novamente.',
+      );
+    }
+    return { ok: true, pa: after.pa, pt: after.pt };
   });
 
 export const adminSetAttributes = createServerFn({ method: 'POST' })
@@ -186,5 +200,99 @@ export const adminDeleteSheet = createServerFn({ method: 'POST' })
       _reason: data.reason,
     });
     if (result.error) throw new Error(`Exclusão não executada: aplique a migração 0011. (${result.error.message})`);
+    // Confirma que a ficha sumiu de verdade antes de reportar sucesso.
+    const { data: remaining } = await context.supabase
+      .from('player_character_sheets')
+      .select('id')
+      .eq('id', data.sheetId)
+      .maybeSingle();
+    if (remaining) {
+      throw new Error(
+        'A ficha continua no banco após a exclusão. Verifique se a migração 0011 foi aplicada no Lovable Cloud e tente novamente.',
+      );
+    }
     return { ok: true, name };
+  });
+
+// Feed de rolagens do ADM: quem está com sessão administrativa vê o
+// retângulo de resultado de qualquer rolagem nova, com o nome do
+// personagem. Polling curto sobre o histórico persistido; usuário comum
+// recebe apenas { admin: false } e nenhum dado de outros jogadores.
+export type AdminRoll = {
+  id: string;
+  sheetId: string;
+  characterName: string;
+  title: string;
+  total: number | null;
+  summary: string;
+  createdAt: string;
+};
+
+export function toAdminRolls(
+  actions: Array<{
+    id: string;
+    sheet_id: string;
+    actor_id: string;
+    kind: string;
+    label: string;
+    details: unknown;
+    created_at: string;
+  }>,
+  namesBySheet: Map<string, string>,
+  actorId: string,
+): AdminRoll[] {
+  const rolls: AdminRoll[] = [];
+  for (const action of actions) {
+    if (action.actor_id === actorId) continue; // própria rolagem já tem cartão
+    const characterName = namesBySheet.get(action.sheet_id) ?? 'Personagem';
+    const card = extractRollCard(action.label, action.details, characterName);
+    if (!card) continue;
+    rolls.push({
+      id: action.id,
+      sheetId: action.sheet_id,
+      characterName,
+      title: card.title,
+      total: card.total,
+      summary: card.summary,
+      createdAt: action.created_at,
+    });
+  }
+  return rolls;
+}
+
+export const listAdminRolls = createServerFn({ method: 'GET' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(z.object({ since: z.string().datetime() }))
+  .handler(async ({ data, context }) => {
+    const admin = await context.supabase.rpc('has_player_admin');
+    if (!admin.data) return { admin: false, rolls: [] as AdminRoll[], serverNow: new Date().toISOString() };
+    const actions = await context.supabase
+      .from('player_sheet_actions')
+      .select('id,sheet_id,actor_id,kind,label,details,created_at')
+      .gt('created_at', data.since)
+      .neq('actor_id', context.userId)
+      .in('kind', [...ROLL_ACTION_KINDS])
+      .order('created_at', { ascending: true })
+      .limit(50);
+    if (actions.error) throw new Error('Não foi possível consultar as rolagens recentes.');
+    const sheetIds = [...new Set((actions.data ?? []).map((row) => row.sheet_id))];
+    const names = new Map<string, string>();
+    if (sheetIds.length) {
+      const sheets = await context.supabase
+        .from('player_character_sheets')
+        .select('id,sheet')
+        .in('id', sheetIds);
+      for (const row of sheets.data ?? []) {
+        try {
+          names.set(row.id, sheetSchema.parse(row.sheet).identity.name || 'Personagem');
+        } catch {
+          names.set(row.id, 'Personagem');
+        }
+      }
+    }
+    return {
+      admin: true,
+      rolls: toAdminRolls(actions.data ?? [], names, context.userId),
+      serverNow: new Date().toISOString(),
+    };
   });
