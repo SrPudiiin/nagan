@@ -1,16 +1,24 @@
-import { useState } from 'react';
+import { Component, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { toast } from 'sonner';
+import { Eye, Pencil, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { attributes } from '@/lib/nagan/rules';
 import { listAdminSheets, adminAdjustPoints, adminSetAttributes, adminDeleteSheet } from '@/lib/nagan/admin.functions';
+import { confirmNameMatches } from '@/lib/nagan/admin-fallback';
+import { naganSheetOptions } from '@/lib/nagan/queries';
+import { CharacterSheet } from './CharacterSheet';
+import { CharacterWizard } from './CharacterWizard';
+import type { NaganEntry } from '@/lib/nagan/queries';
 
 type AdminSheet = {
   id: string;
   ownerId: string;
+  ownerUsername: string;
+  mine: boolean;
   status: string;
   version: number;
   name: string;
@@ -22,10 +30,40 @@ type AdminSheet = {
   allowManual: boolean;
 };
 
-// Gestão de fichas na aba ADM: PT/PA, atributos permanentes sem custo e
-// exclusão com confirmação forte. Só aparece dentro do painel desbloqueado;
-// o backend reverifica o admin temporário em cada ação.
-export function AdminSheets() {
+const VIEWING_KEY = 'player-adm-viewing-sheet';
+
+class SheetBoundary extends Component<
+  { children: ReactNode; onError: (error: Error) => void },
+  { error: Error | null }
+> {
+  override state = { error: null as Error | null };
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+  override componentDidCatch(error: Error) {
+    this.props.onError(error);
+  }
+  override render() {
+    if (this.state.error) {
+      return (
+        <div className="border border-destructive/50 p-4 text-sm text-destructive">
+          <p>Não foi possível abrir esta ficha: {this.state.error.message}</p>
+          <p className="mt-2 text-muted-foreground">
+            Se a sessão administrativa expirou, digite a senha novamente — você volta para esta
+            mesma ficha. Se persistir, confira as migrações pendentes no aviso acima.
+          </p>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+// Gestão de fichas na aba ADM: ver a ficha de cabo a rabo (8 abas, sem sair
+// do painel — sair revogaria a sessão), editar, PT/PA, atributos e exclusão.
+// Só aparece dentro do painel desbloqueado; o backend reverifica o admin
+// temporário em cada ação.
+export function AdminSheets({ onSessionExpired }: { onSessionExpired?: () => void }) {
   const queryClient = useQueryClient();
   const list = useServerFn(listAdminSheets);
   const adjustPoints = useServerFn(adminAdjustPoints);
@@ -34,6 +72,15 @@ export function AdminSheets() {
   const query = useQuery({ queryKey: ['admin-sheets'], queryFn: () => list() });
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<AdminSheet | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AdminSheet | null>(null);
+  const [viewingId, setViewingId] = useState<string | null>(() => {
+    try {
+      return sessionStorage.getItem(VIEWING_KEY);
+    } catch {
+      return null;
+    }
+  });
+  const [editing, setEditing] = useState(false);
   const [paDelta, setPaDelta] = useState(0);
   const [ptDelta, setPtDelta] = useState(0);
   const [pointsReason, setPointsReason] = useState('');
@@ -41,6 +88,28 @@ export function AdminSheets() {
   const [attributesReason, setAttributesReason] = useState('');
   const [confirmName, setConfirmName] = useState('');
   const [deleteReason, setDeleteReason] = useState('');
+
+  useEffect(() => {
+    try {
+      if (viewingId) sessionStorage.setItem(VIEWING_KEY, viewingId);
+      else sessionStorage.removeItem(VIEWING_KEY);
+    } catch {
+      // sessionStorage indisponível: só não restaura o lugar.
+    }
+  }, [viewingId]);
+
+  // Ficha restaurada que não existe mais (excluída): volta para a lista.
+  useEffect(() => {
+    if (viewingId && query.isSuccess && !query.data.sheets.some((sheet) => sheet.id === viewingId)) {
+      setViewingId(null);
+      setEditing(false);
+    }
+  }, [viewingId, query.isSuccess, query.data]);
+
+  const sheetQuery = useQuery({
+    ...naganSheetOptions(viewingId ?? ''),
+    enabled: Boolean(viewingId && editing),
+  });
 
   const refresh = async () => {
     await Promise.all([
@@ -53,10 +122,15 @@ export function AdminSheets() {
       queryClient.invalidateQueries({ queryKey: ['ranking'] }),
     ]);
   };
+  const reportError = (error: unknown) => {
+    const message = error instanceof Error ? error.message : 'Ação não executada.';
+    toast.error(message);
+    if (/sessão administrativa expirada/i.test(message)) onSessionExpired?.();
+  };
   const mutation = useMutation({
     mutationFn: async (run: () => Promise<unknown>) => run(),
     onSuccess: async () => { await refresh(); },
-    onError: (error) => toast.error(error instanceof Error ? error.message : 'Ação não executada.'),
+    onError: reportError,
   });
   const busy = mutation.isPending;
 
@@ -67,60 +141,98 @@ export function AdminSheets() {
     setPointsReason('');
     setTargets(sheet.attributes ?? {});
     setAttributesReason('');
+  }
+  function openDelete(sheet: AdminSheet) {
+    setDeleteTarget(sheet);
     setConfirmName('');
     setDeleteReason('');
   }
+  function view(sheet: AdminSheet) {
+    setEditing(false);
+    setViewingId(sheet.id);
+  }
 
   if (query.isPending) return <p className="text-primary">Consultando fichas...</p>;
-  if (query.isError) return <p className="text-destructive">Não foi possível listar as fichas. Confirme o acesso de administrador.</p>;
-  const sheets = (query.data.sheets as AdminSheet[]).filter((sheet) =>
-    (sheet.name + ' ' + sheet.player).toLowerCase().includes(search.trim().toLowerCase()),
+  if (query.isError) {
+    return (
+      <div className="border border-destructive/50 p-4 text-sm">
+        <p className="text-destructive">
+          Não foi possível listar as fichas: {query.error instanceof Error ? query.error.message : 'erro desconhecido'}
+        </p>
+        <Button className="mt-3" variant="outline" size="sm" onClick={() => void query.refetch()}>
+          Tentar novamente
+        </Button>
+      </div>
+    );
+  }
+  const allSheets = query.data.sheets as AdminSheet[];
+  const sheets = allSheets.filter((sheet) =>
+    (sheet.name + ' ' + sheet.player + ' ' + sheet.ownerUsername).toLowerCase().includes(search.trim().toLowerCase()),
+  );
+  const viewing = viewingId ? allSheets.find((sheet) => sheet.id === viewingId) ?? null : null;
+  const missing = (query.data.missingMigrations ?? []) as string[];
+
+  const deleteDialog = (
+    <Dialog open={Boolean(deleteTarget)} onOpenChange={(openState) => { if (!openState) setDeleteTarget(null); }}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+        {deleteTarget && (
+          <>
+            <DialogHeader>
+              <DialogTitle className="text-destructive">Excluir ficha: {deleteTarget.name}</DialogTitle>
+              <DialogDescription>
+                {deleteTarget.ownerUsername || deleteTarget.player || 'Jogador não informado'} · {deleteTarget.status}
+              </DialogDescription>
+            </DialogHeader>
+            <p className="text-sm text-destructive">
+              Ação irreversível: apaga a ficha, itens, progressão, carteira, histórico,
+              referências de party e ranking. A auditoria da exclusão permanece registrada.
+              Entidades Aura/Ego vinculadas sobrevivem sem portador.
+            </p>
+            <label className="text-sm">
+              Digite o nome do personagem para confirmar
+              <Input
+                className="mt-2"
+                aria-label="Digite o nome do personagem"
+                placeholder={deleteTarget.name}
+                autoComplete="off"
+                value={confirmName}
+                onChange={(e) => setConfirmName(e.target.value)}
+              />
+            </label>
+            <p className="text-xs text-muted-foreground">
+              Maiúsculas, acentos e espaços extras não importam — mas o nome precisa estar completo.
+            </p>
+            <Input aria-label="Motivo da exclusão" placeholder="Motivo (obrigatório)" value={deleteReason} onChange={(e) => setDeleteReason(e.target.value)} />
+            <Button
+              variant="destructive"
+              disabled={busy || !confirmNameMatches(confirmName, deleteTarget.name) || !deleteReason.trim()}
+              onClick={() => mutation.mutate(async () => {
+                const deletedId = deleteTarget.id;
+                const result = await deleteSheet({ data: { sheetId: deletedId, confirmName, reason: deleteReason } });
+                // Some da lista na hora; o refresh confirma com o servidor.
+                queryClient.setQueryData(['admin-sheets'], (current: typeof query.data | undefined) =>
+                  current
+                    ? { ...current, sheets: current.sheets.filter((sheet) => sheet.id !== deletedId) }
+                    : current,
+                );
+                toast.success(`Ficha ${result.name} excluída.${result.viaFallback ? ' (caminho alternativo sem a migração 0011, com auditoria registrada)' : ''}`);
+                setDeleteTarget(null);
+                setSelected(null);
+                if (viewingId === deletedId) {
+                  setViewingId(null);
+                  setEditing(false);
+                }
+              })}
+            >
+              <Trash2 size={16} /> Excluir ficha permanentemente
+            </Button>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 
-  return (
-    <section>
-      <h2 className="mb-2 text-xl text-primary">FICHAS DOS JOGADORES</h2>
-      <p className="mb-5 text-sm text-muted-foreground">
-        Adicione ou remova PT/PA, edite atributos permanentes sem gastar pontos e exclua fichas.
-        Toda ação exige motivo e fica registrada na auditoria do ADM.
-      </p>
-      {query.data.auditUnavailable && (
-        <p className="mb-5 border border-term-warn/50 p-3 text-sm text-term-warn">
-          Migração 0011 ainda não aplicada neste banco: PT/PA, atributos e exclusão pelo ADM
-          vão falhar com erro explícito até ela ser aplicada no Lovable Cloud (banco de dados →
-          migrações/SQL do projeto). Nada é gravado antes disso.
-        </p>
-      )}
-      <Input aria-label="Buscar ficha" placeholder="Buscar por personagem ou jogador" value={search} onChange={(e) => setSearch(e.target.value)} />
-      <p className="my-3 text-xs text-muted-foreground">{sheets.length} fichas</p>
-      <div className="space-y-1">
-        {sheets.map((sheet) => (
-          <div key={sheet.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3">
-            <div className="min-w-0">
-              <p className="text-sm">{sheet.name}{sheet.ego ? ' · Arma de Ego' : ''}</p>
-              <p className="text-xs text-muted-foreground">
-                {sheet.player || 'Jogador não informado'} · {sheet.status} · PA {sheet.pa} · PT {sheet.pt}
-                {sheet.attributes ? ` · ${attributes.map((a) => `${a} ${sheet.attributes?.[a]}`).join(' ')}` : ''}
-              </p>
-            </div>
-            <Button variant="outline" size="sm" onClick={() => open(sheet)}>Gerenciar</Button>
-          </div>
-        ))}
-      </div>
-
-      {query.data.audit.length > 0 && (
-        <div className="mt-8 border-t border-border pt-5">
-          <h3 className="mb-3 text-sm text-primary">AUDITORIA RECENTE DO ADM</h3>
-          <ul className="space-y-2 text-xs text-muted-foreground">
-            {query.data.audit.slice(0, 20).map((entry: Record<string, unknown>) => (
-              <li key={String(entry['id'])}>
-                {String(entry['created_at'] ?? '')} · {String(entry['action'])} · {String(entry['sheet_name'])} · {String(entry['reason'] ?? '')}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
+  const manageDialog = (
       <Dialog open={Boolean(selected)} onOpenChange={(openState) => { if (!openState) setSelected(null); }}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           {selected && (
@@ -219,38 +331,124 @@ export function AdminSheets() {
                 )}
               </div>
 
-              <div className="py-4">
-                <h3 className="mb-3 text-sm text-destructive">EXCLUIR FICHA</h3>
-                <p className="mb-3 text-sm text-destructive">
-                  Ação irreversível: apaga a ficha, itens, progressão, carteira, histórico, referências de party e ranking.
-                  A auditoria da exclusão permanece registrada. Entidades Aura/Ego vinculadas sobrevivem sem portador.
-                </p>
-                <Input aria-label="Digite o nome do personagem" placeholder={`Digite exatamente: ${selected.name}`} value={confirmName} onChange={(e) => setConfirmName(e.target.value)} />
-                <Input className="mt-3" aria-label="Motivo da exclusão" placeholder="Motivo (obrigatório)" value={deleteReason} onChange={(e) => setDeleteReason(e.target.value)} />
-                <Button
-                  variant="destructive"
-                  className="mt-3"
-                  disabled={busy || confirmName !== selected.name || !deleteReason.trim()}
-                  onClick={() => mutation.mutate(async () => {
-                    const deletedId = selected.id;
-                    await deleteSheet({ data: { sheetId: deletedId, confirmName, reason: deleteReason } });
-                    // Some da lista na hora; o refresh confirma com o servidor.
-                    queryClient.setQueryData(['admin-sheets'], (current: typeof query.data | undefined) =>
-                      current
-                        ? { ...current, sheets: current.sheets.filter((sheet) => sheet.id !== deletedId) }
-                        : current,
-                    );
-                    toast.success(`Ficha ${selected.name} excluída.`);
-                    setSelected(null);
-                  })}
-                >
-                  Excluir ficha permanentemente
-                </Button>
-              </div>
             </>
           )}
         </DialogContent>
       </Dialog>
+  );
+
+  if (viewingId && viewing) {
+    return (
+      <section>
+        {editing ? (
+          sheetQuery.isPending ? (
+            <p className="text-primary">Abrindo editor da ficha...</p>
+          ) : sheetQuery.isError || !sheetQuery.data ? (
+            <p className="text-destructive">
+              Não foi possível abrir o editor: {sheetQuery.error instanceof Error ? sheetQuery.error.message : 'erro desconhecido'}
+            </p>
+          ) : (
+            <CharacterWizard
+              key={viewingId}
+              username={sheetQuery.data.username}
+              entry={sheetQuery.data.row as unknown as NaganEntry}
+              embedded
+              adminEdit
+              onBack={() => { setEditing(false); void refresh(); }}
+              onDone={() => { setEditing(false); void refresh(); }}
+            />
+          )
+        ) : (
+          <SheetBoundary
+            key={viewingId}
+            onError={(error) => {
+              if (/sessão administrativa expirada|acesso negado/i.test(error.message)) onSessionExpired?.();
+            }}
+          >
+            <Suspense fallback={<p className="text-primary">Abrindo ficha completa...</p>}>
+              <CharacterSheet
+                id={viewingId}
+                embedded
+                adminView
+                onBack={() => setViewingId(null)}
+                onEdit={() => setEditing(true)}
+                onManage={() => open(viewing)}
+                onDelete={() => openDelete(viewing)}
+              />
+            </Suspense>
+          </SheetBoundary>
+        )}
+        {manageDialog}
+        {deleteDialog}
+      </section>
+    );
+  }
+
+  return (
+    <section>
+      <h2 className="mb-2 text-xl text-primary">FICHAS DOS JOGADORES</h2>
+      <p className="mb-5 text-sm text-muted-foreground">
+        Veja a ficha completa de qualquer personagem, edite, adicione ou remova PT/PA,
+        altere atributos permanentes sem gastar pontos e exclua fichas — tudo sem sair do
+        painel. Toda ação exige motivo quando aplicável e fica registrada.
+      </p>
+      {missing.length > 0 && (
+        <div className="mb-5 border border-term-warn/50 p-3 text-sm text-term-warn">
+          <p>
+            Migrações ainda não aplicadas neste banco: <strong>{missing.join(', ')}</strong>.
+            {missing.includes('0011')
+              ? ' PT/PA, atributos e exclusão funcionam pelo caminho alternativo no servidor, com auditoria registrada; a carteira de moedas continua exigindo a 0011.'
+              : ''}
+          </p>
+          <p className="mt-2 text-muted-foreground">
+            Para aplicar: no Lovable, abra o banco de dados do projeto (Lovable Cloud) e
+            aplique as migrações pendentes do repositório em ordem
+            (drizzle/migrations/0008 a 0011). São aditivas e não apagam dados.
+          </p>
+        </div>
+      )}
+      <Input aria-label="Buscar ficha" placeholder="Buscar por personagem ou jogador" value={search} onChange={(e) => setSearch(e.target.value)} />
+      <p className="my-3 text-xs text-muted-foreground">{sheets.length} fichas</p>
+      <div className="space-y-1">
+        {sheets.map((sheet) => (
+          <div key={sheet.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3">
+            <div className="min-w-0">
+              <p className="text-sm">{sheet.name}{sheet.ego ? ' · Arma de Ego' : ''}{sheet.mine ? ' · sua ficha' : ''}</p>
+              <p className="text-xs text-muted-foreground">
+                {sheet.ownerUsername || sheet.player || 'Jogador não informado'} · {sheet.status} · PA {sheet.pa} · PT {sheet.pt}
+                {sheet.attributes ? ` · ${attributes.map((a) => `${a} ${sheet.attributes?.[a]}`).join(' ')}` : ''}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" size="sm" onClick={() => view(sheet)}>
+                <Eye size={14} /> Ver ficha completa
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => open(sheet)}>
+                <Pencil size={14} /> PT/PA e atributos
+              </Button>
+              <Button variant="destructive" size="sm" onClick={() => openDelete(sheet)}>
+                <Trash2 size={14} /> Excluir
+              </Button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {query.data.audit.length > 0 && (
+        <div className="mt-8 border-t border-border pt-5">
+          <h3 className="mb-3 text-sm text-primary">AUDITORIA RECENTE DO ADM</h3>
+          <ul className="space-y-2 text-xs text-muted-foreground">
+            {query.data.audit.slice(0, 20).map((entry: Record<string, unknown>) => (
+              <li key={String(entry['id'])}>
+                {String(entry['created_at'] ?? '')} · {String(entry['action'])} · {String(entry['sheet_name'])} · {String(entry['reason'] ?? '')}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {manageDialog}
+      {deleteDialog}
     </section>
   );
 }

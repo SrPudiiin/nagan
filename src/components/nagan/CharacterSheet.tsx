@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { ArrowLeft, Pencil, UserRound } from "lucide-react";
+import { ArrowLeft, Pencil, ShieldCheck, Trash2, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PlayerShell, SectionHeading } from "@/components/PlayerShell";
 import { naganSheetOptions } from "@/lib/nagan/queries";
@@ -26,7 +26,25 @@ import {
 
 const classGrades = ["Não manifestada", "Manifestação", "Consolidação", "Maestria", "Plenitude"];
 
-export function CharacterSheet({ id }: { id: string }) {
+export function CharacterSheet({
+  id,
+  embedded = false,
+  adminView = false,
+  onBack,
+  onEdit,
+  onManage,
+  onDelete,
+}: {
+  id: string;
+  // Dentro do painel ADM a ficha abre sem sair da rota /adm (sair revogaria
+  // a sessão administrativa) e sem a moldura de navegação do jogador.
+  embedded?: boolean;
+  adminView?: boolean;
+  onBack?: () => void;
+  onEdit?: () => void;
+  onManage?: () => void;
+  onDelete?: () => void;
+}) {
   const { data } = useSuspenseQuery(naganSheetOptions(id));
   const s = data.row.sheet;
   const draft = data.row.status === "draft";
@@ -53,28 +71,59 @@ export function CharacterSheet({ id }: { id: string }) {
     ["Vínculos", s.identity.bonds],
   ];
 
-  return (
-    <PlayerShell username={data.username} active="/personagens">
-      <SectionHeading
-        title="FICHA DE PERSONAGEM"
-        subtitle="Planeta de Nagan · Arquivo pessoal"
-        icon={UserRound}
-      >
-        <Button asChild variant="outline">
-          <Link to="/personagens">
+  const ownerLabel = data.ownerUsername || s.identity.player || "jogador não identificado";
+  const content = (
+    <>
+      {adminView && (
+        <p className="mb-6 flex flex-wrap items-center gap-2 border border-primary/50 bg-primary/5 p-4 text-sm text-primary">
+          <ShieldCheck size={18} />
+          <span>
+            <strong>VISUALIZAÇÃO ADM</strong> — ficha de {ownerLabel}
+            {data.isOwner ? " (sua própria ficha)" : ""}. Você pode ver e editar
+            tudo; cada alteração fica registrada no histórico com o seu usuário.
+          </span>
+        </p>
+      )}
+      <div className="mb-6 flex flex-wrap gap-2">
+        {onBack ? (
+          <Button variant="outline" onClick={onBack}>
             <ArrowLeft size={16} />
-            Meus personagens
-          </Link>
-        </Button>
-        {data.canEdit && (
-          <Button asChild>
-            <Link to="/personagens/$id/editar" params={{ id }}>
-              <Pencil size={16} />
-              Editar ficha
+            Voltar às fichas
+          </Button>
+        ) : (
+          <Button asChild variant="outline">
+            <Link to="/personagens">
+              <ArrowLeft size={16} />
+              Meus personagens
             </Link>
           </Button>
         )}
-      </SectionHeading>
+        {data.canEdit &&
+          (onEdit ? (
+            <Button onClick={onEdit}>
+              <Pencil size={16} />
+              Editar ficha completa
+            </Button>
+          ) : (
+            <Button asChild>
+              <Link to="/personagens/$id/editar" params={{ id }}>
+                <Pencil size={16} />
+                Editar ficha
+              </Link>
+            </Button>
+          ))}
+        {onManage && (
+          <Button variant="outline" onClick={onManage}>
+            PT/PA e atributos
+          </Button>
+        )}
+        {onDelete && (
+          <Button variant="destructive" onClick={onDelete}>
+            <Trash2 size={16} />
+            Excluir ficha
+          </Button>
+        )}
+      </div>
 
       <header className="mb-8 flex gap-5 border-b border-border pb-7">
         <CharacterPortrait sheet={s} large />
@@ -180,6 +229,9 @@ export function CharacterSheet({ id }: { id: string }) {
                         <li key={row.version}>
                           Versão {row.version} · {sheetStatus[row.status]} ·{" "}
                           {new Date(row.created_at).toLocaleString("pt-BR")}
+                          {row.actor_id && row.actor_id !== data.row.owner_id
+                            ? " · alterado pelo ADM"
+                            : ""}
                         </li>
                       ))}
                     </ol>
@@ -190,6 +242,17 @@ export function CharacterSheet({ id }: { id: string }) {
           }}
         />
       </SheetWorkspace>
+    </>
+  );
+  if (embedded) return content;
+  return (
+    <PlayerShell username={data.username} active="/personagens">
+      <SectionHeading
+        title="FICHA DE PERSONAGEM"
+        subtitle="Planeta de Nagan · Arquivo pessoal"
+        icon={UserRound}
+      />
+      {content}
     </PlayerShell>
   );
 }
