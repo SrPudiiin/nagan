@@ -278,7 +278,7 @@ describe('Fases 2–3: Defesa Total, Aparar, RD, propriedades e munição especi
   expect(specialAmmunition).toHaveLength(8);
   expect(propertyStatus('Glacial')).toBe('automatizada');
   expect(propertyStatus('Amortecedora')).toBe('automatizada');
-  expect(propertyStatus('Ceifadora')).toBe('manual');
+  expect(propertyStatus('Ceifadora')).toBe('automatizada');expect(propertyStatus('Guarda Aprimorada')).toBe('manual');
   expect(manualProperties).toContain('Revestida');
   const bow=item('Arco longo');
   expect(ammunitionCompatible(bow.profile,'Flechas')).toBe(true);

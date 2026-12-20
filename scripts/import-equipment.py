@@ -1,4 +1,10 @@
-"""Extract chapter 9 tables from the supplied rule book; preserve original cells."""
+"""Extract chapter 9 tables from the supplied rule book; preserve original cells.
+
+Depois de importar, normalize os IDs para os estáveis do livro e regenere a
+migração de seed (Fase 4):
+    python3 scripts/normalize-catalog-ids.py <catalogo-normalizado.json>
+    python3 scripts/generate-migration-0008.py
+"""
 import sys,json,re,unicodedata
 from zipfile import ZipFile
 from xml.etree import ElementTree as ET

@@ -117,7 +117,10 @@ export type Database = {
       player_item_catalog: {
         Row: {
           category: string
+          created_by: string | null
+          custom: boolean
           id: string
+          legacy_id: string
           model: NonNullable<Json>
           name: string
           source_section: string
@@ -125,14 +128,20 @@ export type Database = {
         ComputedFields: never
         Insert: {
           category: string
+          created_by?: string | null
+          custom?: boolean
           id: string
+          legacy_id?: string
           model: NonNullable<Json>
           name: string
           source_section: string
         }
         Update: {
           category?: string
+          created_by?: string | null
+          custom?: boolean
           id?: string
+          legacy_id?: string
           model?: NonNullable<Json>
           name?: string
           source_section?: string
@@ -194,13 +203,72 @@ export type Database = {
             referencedRelation: "player_character_sheets"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "player_item_instances_model_fk"
+            columns: ["model_id"]
+            isOneToOne: false
+            referencedRelation: "player_item_catalog"
+            referencedColumns: ["id"]
+          },
         ]
+      }
+      player_item_id_map: {
+        Row: {
+          created_at: string
+          kind: string
+          legacy_id: string
+          stable_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          kind: string
+          legacy_id: string
+          stable_id: string
+        }
+        Update: {
+          created_at?: string
+          kind?: string
+          legacy_id?: string
+          stable_id?: string
+        }
+        Relationships: []
+      }
+      player_item_materials: {
+        Row: {
+          definition: NonNullable<Json>
+          id: string
+          legacy_id: string
+          name: string
+          source_section: string
+          tier: string
+        }
+        ComputedFields: never
+        Insert: {
+          definition: NonNullable<Json>
+          id: string
+          legacy_id?: string
+          name: string
+          source_section?: string
+          tier: string
+        }
+        Update: {
+          definition?: NonNullable<Json>
+          id?: string
+          legacy_id?: string
+          name?: string
+          source_section?: string
+          tier?: string
+        }
+        Relationships: []
       }
       player_item_properties: {
         Row: {
           definition: NonNullable<Json>
           description: string
           id: string
+          kind: string
+          legacy_id: string
           name: string
           source_section: string
         }
@@ -258,6 +326,9 @@ export type Database = {
       player_progression: {
         Row: {
           allow_manual: boolean
+          initial_pt_amount: number | null
+          initial_pt_granted_at: string | null
+          initial_pt_state: string
           pa: number
           pa_received: number
           pa_spent: number
@@ -271,6 +342,9 @@ export type Database = {
         ComputedFields: never
         Insert: {
           allow_manual?: boolean
+          initial_pt_amount?: number | null
+          initial_pt_granted_at?: string | null
+          initial_pt_state?: string
           pa?: number
           pa_received?: number
           pa_spent?: number
@@ -283,6 +357,9 @@ export type Database = {
         }
         Update: {
           allow_manual?: boolean
+          initial_pt_amount?: number | null
+          initial_pt_granted_at?: string | null
+          initial_pt_state?: string
           pa?: number
           pa_received?: number
           pa_spent?: number
@@ -710,6 +787,124 @@ export type Database = {
           },
         ]
       }
+      player_special_entities: {
+        Row: {
+          aura_property: Json | null
+          base_model_id: string
+          base_profile: NonNullable<Json>
+          bearer_sheet_id: string | null
+          class_name: string
+          composition_effects: number
+          created_at: string
+          created_by: string | null
+          creation_request_id: string | null
+          current_form: string
+          dur: number
+          goals: string
+          heritage: string
+          human_form: string
+          id: string
+          identity: string
+          intrinsic_power: string
+          item_instance_id: string | null
+          kind: string
+          material: string
+          memories: string
+          name: string
+          notes: string
+          personality: string
+          profile: NonNullable<Json>
+          pv: number
+          resources: NonNullable<Json>
+          stage: string | null
+          updated_at: string
+          version: number
+          weapon_form: string
+        }
+        ComputedFields: never
+        Insert: {
+          aura_property?: Json | null
+          base_model_id?: string
+          base_profile: NonNullable<Json>
+          bearer_sheet_id?: string | null
+          class_name?: string
+          composition_effects?: number
+          created_at?: string
+          created_by?: string | null
+          creation_request_id?: string | null
+          current_form?: string
+          dur?: number
+          goals?: string
+          heritage?: string
+          human_form?: string
+          id?: string
+          identity?: string
+          intrinsic_power?: string
+          item_instance_id?: string | null
+          kind: string
+          material?: string
+          memories?: string
+          name: string
+          notes?: string
+          personality?: string
+          profile: NonNullable<Json>
+          pv?: number
+          resources?: NonNullable<Json>
+          stage?: string | null
+          updated_at?: string
+          version?: number
+          weapon_form?: string
+        }
+        Update: {
+          aura_property?: Json | null
+          base_model_id?: string
+          base_profile?: NonNullable<Json>
+          bearer_sheet_id?: string | null
+          class_name?: string
+          composition_effects?: number
+          created_at?: string
+          created_by?: string | null
+          creation_request_id?: string | null
+          current_form?: string
+          dur?: number
+          goals?: string
+          heritage?: string
+          human_form?: string
+          id?: string
+          identity?: string
+          intrinsic_power?: string
+          item_instance_id?: string | null
+          kind?: string
+          material?: string
+          memories?: string
+          name?: string
+          notes?: string
+          personality?: string
+          profile?: NonNullable<Json>
+          pv?: number
+          resources?: NonNullable<Json>
+          stage?: string | null
+          updated_at?: string
+          version?: number
+          weapon_form?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_special_entities_bearer_sheet_id_fkey"
+            columns: ["bearer_sheet_id"]
+            isOneToOne: false
+            referencedRelation: "player_character_sheets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "player_special_entities_item_instance_id_fkey"
+            columns: ["item_instance_id"]
+            isOneToOne: true
+            referencedRelation: "player_item_instances"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string
@@ -753,7 +948,22 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      player_progression_initial_pt_diagnostic: {
+        Row: {
+          initial_pt_amount: number | null
+          initial_pt_granted_at: string | null
+          initial_pt_state: string | null
+          owner_id: string | null
+          pa: number | null
+          pt: number | null
+          pt_received: number | null
+          pt_spent: number | null
+          sheet_id: string | null
+          status: string | null
+          updated_at: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       commit_nagan_sheet: {
@@ -771,6 +981,7 @@ export type Database = {
         Args: {
           _actor: string
           _approval_id?: string
+          _details?: Json
           _kind: string
           _manual?: boolean
           _pa_delta: number
@@ -783,6 +994,39 @@ export type Database = {
           _sheet_version: number
           _state: Json
           _version: number
+        }
+        Returns: undefined
+      }
+      commit_custom_item: {
+        Args: {
+          _actor: string
+          _details: Json
+          _instances: Json
+          _label: string
+          _model: Json
+          _request_id: string
+          _sheet_id: string | null
+        }
+        Returns: string
+      }
+      commit_item_transfer: {
+        Args: {
+          _actor: string
+          _dest_sheet_id: string
+          _details_in: Json
+          _details_out: Json
+          _item_id: string
+          _label_in: string
+          _label_out: string
+          _new_item_id: string
+          _origin_combat: Json
+          _origin_resources: Json
+          _origin_sheet: Json
+          _origin_sheet_id: string
+          _origin_version: number
+          _quantity: number
+          _request_id: string
+          _request_id_dest: string
         }
         Returns: undefined
       }
@@ -813,6 +1057,19 @@ export type Database = {
           _version: number
         }
         Returns: undefined
+      }
+      commit_special_entity: {
+        Args: {
+          _actor: string
+          _details: Json
+          _entity: Json
+          _expected_version: number
+          _instance: Json | null
+          _label: string
+          _remove_instance_id: string | null
+          _request_id: string
+        }
+        Returns: string
       }
       consume_player_admin_attempt: {
         Args: { _user_id: string }

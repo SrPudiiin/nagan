@@ -111,7 +111,16 @@ export function SheetCombatControls({
   const [damageDemolishing, setDamageDemolishing] = useState(false);
   const [interceptable, setInterceptable] = useState(true);
   const [applyRD, setApplyRD] = useState(false);
+  const [absorbent, setAbsorbent] = useState(false);
   const [newCondition, setNewCondition] = useState("");
+  const [moveDistance, setMoveDistance] = useState("");
+  const [propertyItemId, setPropertyItemId] = useState("");
+  const [propertyName, setPropertyName] = useState("");
+  const [propertyTarget, setPropertyTarget] = useState("");
+  const [propertyAmount, setPropertyAmount] = useState("");
+  const [propertyModifier, setPropertyModifier] = useState("");
+  const [propertyAttribute, setPropertyAttribute] = useState<"FOR" | "AGI">("FOR");
+  const [propertyAdjacent, setPropertyAdjacent] = useState(false);
 
   if (!editable) return null;
 
@@ -206,6 +215,18 @@ export function SheetCombatControls({
             {currentPE}/{totals.pe}
           </dd>
         </div>
+        {state.fortified && (
+          <div>
+            <dt className="mb-1 text-xs text-muted-foreground">Fortificação</dt>
+            <dd className="font-mono text-term-ok">+2 CA contra disparos</dd>
+          </div>
+        )}
+        {state.followUp && (
+          <div>
+            <dt className="mb-1 text-xs text-muted-foreground">Ataque extra</dt>
+            <dd className="font-mono text-term-ok">{state.followUp.kind} · 1 PE pelo inventário</dd>
+          </div>
+        )}
         {state.counterattack && (
           <div>
             <dt className="mb-1 text-xs text-muted-foreground">Contra-ataque</dt>
@@ -447,6 +468,15 @@ export function SheetCombatControls({
             </label>
             <label className="flex items-center gap-2">
               <Checkbox
+                aria-label="Usar Absorvente"
+                checked={absorbent && damageKind === "energy"}
+                disabled={damageKind !== "energy"}
+                onCheckedChange={(value) => setAbsorbent(value === true)}
+              />
+              Absorvente (2 PK, −2d6 energético após RD, 1/rodada)
+            </label>
+            <label className="flex items-center gap-2">
+              <Checkbox
                 aria-label="Aplicar RD automaticamente"
                 checked={applyRD}
                 onCheckedChange={(value) => setApplyRD(value === true)}
@@ -499,6 +529,7 @@ export function SheetCombatControls({
                   applyRD,
                   demolishing: damageDemolishing,
                   interceptable: effectiveInterceptable,
+                  absorbent: absorbent && damageKind === "energy",
                 })
               }
             >
@@ -575,6 +606,224 @@ export function SheetCombatControls({
             As condições são registradas na ficha e valem para os efeitos que as consultam (ex.:
             Enjoado impede consumo voluntário).
           </p>
+        </div>
+
+        <div className={cardClass}>
+          <h3 className={headingClass}>MOVIMENTO E DESCANSO</h3>
+          <label className="block text-sm">
+            Distância do movimento (m)
+            <Input
+              className="mt-2"
+              type="number"
+              min={0}
+              step="0.5"
+              aria-label="Distância do movimento"
+              value={moveDistance}
+              onChange={(event) => setMoveDistance(event.target.value)}
+            />
+          </label>
+          <p className={noteClass}>
+            Movimento convencional custa 1 PE até o deslocamento ({totals.movement ?? "—"} m);
+            armadura sem FOR ou sem proficiência soma +1 PE sem duplicar. Articulada torna o
+            primeiro movimento do combate gratuito. Mover encerra Fortificação.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              disabled={busy || pending || !state.inCombat || !moveDistance}
+              onClick={() => void act({ kind: "move", distance: Number(moveDistance) })}
+            >
+              Mover
+            </Button>
+            <Button
+              variant="outline"
+              disabled={busy || pending || state.inCombat}
+              onClick={() => void act({ kind: "rest", restType: "short", minutes: 30 })}
+            >
+              Descanso Breve · 30 min
+            </Button>
+            <Button
+              variant="outline"
+              disabled={busy || pending || state.inCombat}
+              onClick={() => void act({ kind: "rest", restType: "long", minutes: 480 })}
+            >
+              Descanso Longo · 8 h
+            </Button>
+          </div>
+          <p className={noteClass}>
+            Breve: PE total e metade dos PV máximos, sem PK. Longo: PV/PE/PK totais e −1 grau de
+            Exaustão, uma vez a cada 24 h. Autorrestauradora e Recuperação aplicam no descanso.
+          </p>
+        </div>
+
+        <div className={cardClass}>
+          <h3 className={headingClass}>PROPRIEDADES SITUACIONAIS E MANOBRAS</h3>
+          {(() => {
+            const situationalNames = [
+              "Interposição",
+              "Fortificação",
+              "Espinhosa",
+              "Repulsora",
+              "Ancorada",
+              "Flexível",
+              "Ocultável",
+            ];
+            const maneuverNames = ["Desequilibrante", "Desarmante"];
+            const has = (item: Item, name: string) =>
+              item.profile.properties.some((p) => p === name || p.startsWith(`${name} `));
+            const candidates = items.filter(
+              (item) =>
+                functional(item) &&
+                [...situationalNames, ...maneuverNames].some((name) => has(item, name)),
+            );
+            const chosen = candidates.find((item) => item.id === propertyItemId) ?? candidates[0];
+            const options = chosen
+              ? [...situationalNames, ...maneuverNames].filter((name) => has(chosen, name))
+              : [];
+            const chosenName = options.includes(propertyName) ? propertyName : (options[0] ?? "");
+            const sendProperty = () => {
+              if (!chosen || !chosenName) return;
+              if (chosenName === "Desequilibrante") {
+                void act({
+                  kind: "maneuver",
+                  itemId: chosen.id,
+                  label: "Desequilibrar",
+                  targetAgility: propertyModifier === "" ? null : Number(propertyModifier),
+                });
+              } else if (chosenName === "Desarmante") {
+                void act({
+                  kind: "maneuver",
+                  itemId: chosen.id,
+                  label: "Desarmar",
+                  defenderAttribute: propertyAttribute,
+                  targetStrength:
+                    propertyAttribute === "FOR" && propertyModifier !== ""
+                      ? Number(propertyModifier)
+                      : null,
+                  targetAgility:
+                    propertyAttribute === "AGI" && propertyModifier !== ""
+                      ? Number(propertyModifier)
+                      : null,
+                });
+              } else {
+                void act({
+                  kind: "property",
+                  itemId: chosen.id,
+                  activation: chosenName,
+                  target: propertyTarget === "" ? null : Number(propertyTarget),
+                  amount: propertyAmount === "" ? 0 : Number(propertyAmount),
+                  targetModifier: propertyModifier === "" ? null : Number(propertyModifier),
+                  targetStrength: propertyModifier === "" ? null : Number(propertyModifier),
+                  attribute: propertyAttribute,
+                  adjacentTarget: propertyAdjacent,
+                });
+              }
+            };
+            return (
+              <>
+                <label className="block text-sm">
+                  Equipamento
+                  <select
+                    className="system-select mt-2 w-full"
+                    aria-label="Equipamento da propriedade situacional"
+                    value={chosen?.id ?? ""}
+                    onChange={(event) => setPropertyItemId(event.target.value)}
+                  >
+                    {candidates.length === 0 && (
+                      <option value="">Nenhum equipamento compatível</option>
+                    )}
+                    {candidates.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.profile.name}
+                        {item.slot ? ` · ${item.slot}` : " · guardado"}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="mt-3 block text-sm">
+                  Propriedade ou manobra
+                  <select
+                    className="system-select mt-2 w-full"
+                    aria-label="Propriedade situacional"
+                    value={chosenName}
+                    onChange={(event) => setPropertyName(event.target.value)}
+                  >
+                    {options.map((name) => (
+                      <option key={name}>{name}</option>
+                    ))}
+                  </select>
+                </label>
+                <div className="mt-3 grid grid-cols-2 gap-3">
+                  <label className="text-sm">
+                    Resultado/CD
+                    <Input
+                      className="mt-2"
+                      type="number"
+                      min={0}
+                      aria-label="Resultado ou CD da propriedade"
+                      value={propertyTarget}
+                      onChange={(event) => setPropertyTarget(event.target.value)}
+                    />
+                  </label>
+                  <label className="text-sm">
+                    Dano (Interposição)
+                    <Input
+                      className="mt-2"
+                      type="number"
+                      min={0}
+                      aria-label="Dano da Interposição"
+                      value={propertyAmount}
+                      onChange={(event) => setPropertyAmount(event.target.value)}
+                    />
+                  </label>
+                  <label className="text-sm">
+                    Atributo/modificador do alvo
+                    <Input
+                      className="mt-2"
+                      type="number"
+                      aria-label="Modificador do alvo da propriedade"
+                      value={propertyModifier}
+                      onChange={(event) => setPropertyModifier(event.target.value)}
+                    />
+                  </label>
+                  <label className="text-sm">
+                    Seu atributo
+                    <select
+                      className="system-select mt-2 w-full"
+                      aria-label="Atributo da propriedade"
+                      value={propertyAttribute}
+                      onChange={(event) =>
+                        setPropertyAttribute(event.target.value === "AGI" ? "AGI" : "FOR")
+                      }
+                    >
+                      <option value="FOR">FOR</option>
+                      <option value="AGI">AGI</option>
+                    </select>
+                  </label>
+                </div>
+                <label className="mt-3 flex items-center gap-2 text-sm">
+                  <Checkbox
+                    aria-label="Declaração da propriedade situacional"
+                    checked={propertyAdjacent}
+                    onCheckedChange={(value) => setPropertyAdjacent(value === true)}
+                  />
+                  Declaração exigida (aliado adjacente / agarrador teve sucesso)
+                </label>
+                <p className={noteClass}>
+                  Custos do livro: Interposição 1 Reação + 3 PE; Fortificação 2 PE; Flexível
+                  (Escapar) 2 PE; Repulsora 1 PE após Aparar; Desequilibrar 2 PE; Desarmar 3 PE.
+                  Guarda Aprimorada e Revestida continuam manuais/pendentes.
+                </p>
+                <Button
+                  className="mt-4"
+                  disabled={busy || pending || !chosen || !chosenName}
+                  onClick={sendProperty}
+                >
+                  Usar {chosenName || "propriedade"}
+                </Button>
+              </>
+            );
+          })()}
         </div>
       </div>
     </section>

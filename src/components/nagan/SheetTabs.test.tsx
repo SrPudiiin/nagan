@@ -55,7 +55,9 @@ describe("bônus compartilhados entre abas", () => {
     );
     // CA = 10 + AGI 2 + armadura 2 + escudo 1, igual nas duas abas.
     expect(screen.getAllByText("15")).toHaveLength(2);
-    expect(screen.getByText(/Armadura de Couro/)).toBeInTheDocument();
+    // Origem aparece em MODIFICADORES APLICADOS e na decomposição da CA.
+    expect(screen.getAllByText(/Armadura de Couro/).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText(/Equipamento \+3 \(Armadura de Couro \+2, Escudo Redondo \+1\)/)).toBeInTheDocument();
 
     // Desequipar (sem efeitos) remove o bônus de todas as abas ao mesmo tempo.
     const unequipped = { ...sheet, equipmentEffects: [] };
@@ -110,6 +112,14 @@ describe("PendingAttackPanel", () => {
     targetVigor: null,
     adjacentTarget: false,
     cost: 2,
+    thrown: false,
+    versatile: false,
+    damageFormula: "",
+    followUp: "",
+    targetStrength: null,
+    targetAgility: null,
+    defenderAttribute: "FOR" as const,
+    extraPeCost: 0,
   };
 
   it("pede confirmação manual de acerto ou erro sem CA do alvo", () => {

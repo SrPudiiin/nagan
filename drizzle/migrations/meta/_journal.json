@@ -57,6 +57,27 @@
       "when": 1797353549781,
       "tag": "0007_nagan_inventory_and_atomic_actions",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797353549782,
+      "tag": "0008_catalog_stable_ids_and_quality",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797353549783,
+      "tag": "0009_aura_ego_transfer_custom_item",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797353549784,
+      "tag": "0010_initial_pt_and_evolution_history",
+      "breakpoints": true
     }
   ]
 }

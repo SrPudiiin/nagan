@@ -12,6 +12,7 @@ import {
   type Sheet,
 } from "@/lib/nagan/rules";
 import { basicKit, equipment } from "@/lib/nagan/equipment";
+import { formatBreakdownLine, resourceBreakdown } from "@/lib/nagan/resource-breakdown";
 import type { CombatState, Item } from "@/lib/nagan/combat-model";
 import { AttributeSummary } from "./SheetParts";
 import { SheetCombatControls } from "./SheetCombat";
@@ -241,6 +242,10 @@ export function CombatSummary({
   state: CombatState;
 }) {
   const totals = resourceTotals(sheet);
+  const breakdowns = resourceBreakdown(sheet, [
+    ...state.bonuses,
+    ...(state.strengthening?.bonuses ?? []),
+  ]);
   const armor = items.find((item) => item.slot === "Armadura");
   const shields = items.filter(
     (item) =>
@@ -249,9 +254,11 @@ export function CombatSummary({
   );
   const rows: Array<[string, ReactNode]> = [
     ["Classe de Armadura (CA)", totals.ca],
+    ["CA — decomposição", formatBreakdownLine(breakdowns.ca)],
     ["RD físico", totals.rdPhysical],
     ["RD energético", totals.rdEnergy],
     ["Deslocamento", totals.movement === null ? "—" : `${totals.movement} m`],
+    ["Deslocamento — decomposição", formatBreakdownLine(breakdowns.movement)],
     ["Iniciativa", totals.initiative === null ? "—" : `1d20 + ${totals.initiative}`],
     ["Armadura equipada", armor?.profile.name ?? "Nenhuma"],
     [
@@ -269,6 +276,11 @@ export function CombatSummary({
   if ((state as CombatState & { counterattack?: boolean }).counterattack) {
     rows.push(["Contra-ataque", "Gratuito disponível"]);
   }
+  if (state.fortified) rows.push(["Fortificação", "+2 CA contra disparos interceptáveis"]);
+  if (state.followUp) rows.push(["Ataque extra", `${state.followUp.kind} · 1 PE pelo inventário`]);
+  const thrownItems = items.filter((item) => item.thrown);
+  if (thrownItems.length)
+    rows.push(["Armas arremessadas", thrownItems.map((item) => item.profile.name).join(" · ")]);
   if (state.conditions.length) rows.push(["Condições", state.conditions.join(" · ")]);
   if (state.strengthening) rows.push(["Fortalecimento", state.strengthening.name]);
   return (

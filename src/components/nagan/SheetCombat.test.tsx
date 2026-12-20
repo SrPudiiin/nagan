@@ -223,6 +223,7 @@ describe("controles de combate (aba Combate)", () => {
       applyRD: false,
       demolishing: false,
       interceptable: false,
+      absorbent: false,
     });
   });
 

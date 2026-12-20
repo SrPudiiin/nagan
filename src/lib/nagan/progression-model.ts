@@ -11,3 +11,22 @@ export const intelligenceMinimum=[0,0,3,5,7,9] as const;
 export const classHearts=[0,5,10,15,20] as const;
 export function levelCost(kind:'skill'|'karma'|'unique',current:number,target:number){const costs=kind==='skill'?skillTotals:kind==='karma'?karmaTotals:uniqueTotals;const a=costs[current],b=costs[target];if(a===undefined||b===undefined||target<=current)throw new Error('Escolha um grau superior válido.');return b-a;}
 export const physicalRanges={Simples:[1,2],Intermediária:[3,4],Avançada:[5,6],Excepcional:[7,9]} as const;
+
+// PT iniciais — padrão configurável (Fase 6 / Frente D).
+// Livro v0.19, 10.2: cada personagem inicia com 5 PT livres, além das
+// perícias e proficiências iniciais. Trava de criação (especificação, seção
+// 4): durante a criação só Destreinado/Treinado (grau máximo 1); os PT
+// iniciais são liberados somente após a finalização da ficha, nunca para
+// começar Experiente/Expert. Espelho no banco: migração 0010
+// (grant_initial_pt) concede este valor uma única vez por ficha na
+// finalização; fichas finalizadas antes da migração não têm saldo alterado
+// (marcadas 'legacy_unverified' para diagnóstico). Para ajustar/reverter no
+// feedback: mudar initialPt aqui E o valor em grant_initial_pt via nova
+// migração; fichas já concedidas não são debitadas automaticamente.
+export const progressionConfig = {
+  initialPt: 5,
+  initialPtRelease: 'after-finalization',
+  creationSkillGradeMax: 1,
+} as const;
+export const INITIAL_PT = progressionConfig.initialPt;
+export type InitialPtState = 'pending' | 'granted' | 'legacy_unverified';

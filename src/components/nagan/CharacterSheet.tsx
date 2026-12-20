@@ -13,6 +13,7 @@ import { SheetWorkspace } from "./SheetWorkspace";
 import { SheetResources } from "./SheetResources";
 import { SheetSkills } from "./SheetSkills";
 import { SheetInventory } from "./SheetInventory";
+import { SheetEntities } from "./SheetEntities";
 import {
   BonusOrigins,
   LegacyBelongings,
@@ -150,7 +151,12 @@ export function CharacterSheet({ id }: { id: string }) {
               </div>
             ),
             combate: <SheetCombatPanel />,
-            equipamentos: <SheetInventory equippedOnly />,
+            equipamentos: (
+              <div>
+                <SheetInventory equippedOnly />
+                <SheetEntities />
+              </div>
+            ),
             inventario: (
               <div>
                 <SheetInventory />
