@@ -265,8 +265,10 @@
 .resource-bar { display: block; width: 100%; height: 5px; appearance: none; border: none; background: var(--muted); }
 .resource-bar::-webkit-progress-bar { background: var(--muted); }
 .resource-hp::-webkit-progress-value { background: var(--term-ok); }
+.resource-pe::-webkit-progress-value { background: var(--term-warn); }
 .resource-mana::-webkit-progress-value { background: var(--primary); }
 .resource-hp::-moz-progress-bar { background: var(--term-ok); }
+.resource-pe::-moz-progress-bar { background: var(--term-warn); }
 .resource-mana::-moz-progress-bar { background: var(--primary); }
 .system-table th { color: var(--muted-foreground); font-family: var(--font-mono); font-size: 10px; font-weight: 400; padding: 16px 12px; border-bottom: 1px solid var(--border); }
 .system-table td { padding: 17px 12px; border-bottom: 1px solid color-mix(in oklch, var(--border) 60%, transparent); }
