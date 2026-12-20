@@ -1,5 +1,8 @@
 import { z } from 'zod';
-export const abilitySchema=z.object({id:z.string(),kind:z.enum(['physical','karma','unique']),name:z.string().trim().min(1).max(120),level:z.number().int().min(1).max(5),description:z.string().max(10000),cost:z.number().int().min(0).max(25),complexity:z.enum(['Simples','Intermediária','Avançada','Excepcional']).optional()});
+import { abilityParamsSchema } from './power-model';
+export { abilityParamsSchema };
+export type { AbilityParams } from './power-model';
+export const abilitySchema=z.object({id:z.string(),kind:z.enum(['physical','karma','unique']),name:z.string().trim().min(1).max(120),level:z.number().int().min(1).max(5),description:z.string().max(10000),cost:z.number().int().min(0).max(25),complexity:z.enum(['Simples','Intermediária','Avançada','Excepcional']).optional(),params:abilityParamsSchema.optional()});
 export const progressionSchema=z.object({attributes:z.record(z.number().int().min(0).max(20)).default({}),skills:z.record(z.number().int().min(0).max(3)).default({}),proficiencies:z.array(z.string()).default([]),abilities:z.array(abilitySchema).default([]),classGrade:z.number().int().min(0).max(4).default(0),egoStage:z.string().max(120).default('')});
 export type Progression=z.infer<typeof progressionSchema>;
 export const emptyProgression=()=>progressionSchema.parse({});

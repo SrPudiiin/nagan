@@ -15,7 +15,14 @@ export const changeProgression=createServerFn({method:'POST'}).middleware([requi
  if(!s.data||!p.data||(s.data.owner_id!==context.userId&&!a.data))throw new Error('Acesso negado.');
  if(s.data.status==='draft')throw new Error('Finalize a criação antes de investir.');
  let state=progressionSchema.parse(p.data.state),pa=0,pt=0,kind='permission';let input=data.investment;
- if(data.approvalId){if(!a.data)throw new Error('Aprovação exclusiva do mestre.');const r=await context.supabase.from('player_progression_requests').select('*').eq('id',data.approvalId).eq('sheet_id',data.sheetId).eq('status','pending').single();if(!r.data)throw new Error('Solicitação indisponível.');input=investmentSchema.parse(r.data.payload);}
+ if(data.approvalId){if(!a.data)throw new Error('Aprovação exclusiva do mestre.');const r=await context.supabase.from('player_progression_requests').select('*').eq('id',data.approvalId).eq('sheet_id',data.sheetId).eq('status','pending').single();if(!r.data)throw new Error('Solicitação indisponível.');const original=investmentSchema.parse(r.data.payload);input=original;
+  // Contraproposta do mestre: com approvalId + investment, o admin pode
+  // sobrescrever o payload antes de aprovar, mas só description/params
+  // mudam — kind/name/target (e custo/complexidade) vêm do original, para
+  // a cobrança de PT continuar sendo a da solicitação. Params ausentes na
+  // contraproposta preservam os originais. PT só é cobrado aqui, na
+  // aprovação, como antes.
+  if(data.investment){if(data.investment.kind!==original.kind||data.investment.name!==original.name||data.investment.target!==original.target)throw new Error('A contraproposta deve manter tipo, nome e nível da solicitação; só descrição e parâmetros podem mudar.');input={...original,description:data.investment.description,params:data.investment.params??original.params};}}
  const sheet={...sheetSchema.parse(s.data.sheet),progression:state};
  let plan:ReturnType<typeof planInvestment>|null=null;
  if(input){plan=planInvestment(sheet,input);kind=input.kind;pa=-plan.pa;pt=-plan.pt;state=plan.state;}else if(data.permission!==undefined){if(!a.data)throw new Error('Permissão exclusiva do mestre.');}else{
