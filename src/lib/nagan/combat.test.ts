@@ -86,18 +86,13 @@ describe('Fases 2–3: Defesa Total, Aparar, RD, propriedades e munição especi
   expect(a.details['success']).toBe(false);expect(a.sheet.resources?.pe).toBe(9);
   expect(a.items[0]?.dur).toBe(40);expect(a.state.counterattack).toBe(false);
  });
- it('Aparar contra 20 natural: manual não cobra, deny cobra e falha, allow usa a regra normal',()=>{
+ it('ataque crítico não pode ser aparado: recusa sem cobrar Reação/PE (decisão do Emanuel)',()=>{
   const s=sheet(),sword=armed('Espada Longa');
-  expect(()=>applySheetAction(s,[sword],combatStateSchema.parse({}),
-   act('parry',{itemId:sword.id,target:24,attackerNatural20:true}),false)).toThrow('resolução do mestre');
+  for(const flags of [{attackerCritical:true},{attackerNatural20:true},{attackerCritical:true,parryResolution:'allow'}]){
+   expect(()=>applySheetAction(s,[sword],combatStateSchema.parse({}),
+    act('parry',{itemId:sword.id,target:24,...flags}),false)).toThrow('Ataque crítico não pode ser aparado');
+  }
   expect(s.resources?.pe).toBe(12);
-  const denied=applySheetAction(s,[sword],combatStateSchema.parse({}),
-   act('parry',{itemId:sword.id,target:24,attackerNatural20:true,parryResolution:'deny'}),false);
-  expect(denied.details['success']).toBe(false);expect(denied.sheet.resources?.pe).toBe(9);
-  expect(denied.state.reaction).toBe(false);expect(denied.items[0]?.dur).toBe(40);
-  const allowed=applySheetAction(s,[sword],combatStateSchema.parse({}),
-   act('parry',{itemId:sword.id,target:0,attackerNatural20:true,parryResolution:'allow'}),false);
-  expect(allowed.details['success']).toBe(true);expect(allowed.state.counterattack).toBe(true);
  });
  it('dano recebido com applyRD reduz pelo RD físico e Amortecedora só uma vez',()=>{
   const s=sheet(),armor=item('Cota de Malha (M)');armor.slot='Armadura';

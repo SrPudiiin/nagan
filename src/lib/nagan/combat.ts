@@ -515,20 +515,20 @@ export function applySheetAction(original:Sheet,originalItems:Item[],originalSta
   if(!i.slot||!functional(i)||!hasProperty(i,'Aparar')||!trained(sheet,i.profile.proficiency)||(i.profile.category==='Escudos'&&!strengthOk(sheet,i)))throw new Error('Aparar exige equipamento, proficiência e FOR compatíveis.');
   if(!state.reaction)throw new Error('Reação indisponível.');
   if(a.target===null)throw new Error('Informe o resultado do ataque adversário.');
-  // 20 natural: sem resolução do mestre, nada é cobrado (regra em revisão no livro 9.8.6).
-  if(a.attackerNatural20&&a.parryResolution==='manual')throw new Error('Aparar contra 20 natural exige resolução do mestre: informe parryResolution allow ou deny.');
+  // Decisão definitiva do Emanuel: ataque crítico NÃO pode ser aparado.
+  // Vale para qualquer crítico confirmado do ataque (margem da arma, ex.
+  // 19-20), não só 20 natural; attackerNatural20 é aceito como sinônimo
+  // legado. A recusa acontece antes de qualquer cobrança de Reação/PE.
+  if(a.attackerCritical||a.attackerNatural20)throw new Error('Ataque crítico não pode ser aparado.');
   resource('pe',-3);state.reaction=false;
-  if(a.attackerNatural20&&a.parryResolution==='deny'){
-   details={success:false,deniedByMaster:true,attackerNatural20:true,target:a.target,peCost:3,reactionCost:1,counterattackAvailable:false};
-  }else{
+  {
    const roll=rollDice('1d20+AGI',variables(sheet));const success=roll.total>a.target;
    let wear=0,counterattackAvailable=false;
    if(success){wear=Math.max(1,(a.demolishing?16:8)-i.profile.rde);
     const after=structuralDamage(i,wear,false);replace(after);
     counterattackAvailable=functional(after);if(counterattackAvailable){state.counterattack=true;if(usableProperty(sheet,i,'Retaliação')&&!state.used.includes('Retaliação'))state.retaliation=true;if(usableProperty(sheet,i,'Repulsora')&&!state.used.includes('Repulsora'))state.repulsoraItem=i.id;}}
    details={...roll,success,target:a.target,peCost:3,reactionCost:1,wear,demolishing:a.demolishing,
-    attackerNatural20:a.attackerNatural20,counterattackAvailable,
-    pendingNatural20:a.attackerNatural20?'Resolução do mestre: allow.':'Interação com crítico natural 20 depende de confirmação do mestre.'};
+    attackerCritical:false,counterattackAvailable};
   }
   label=`Aparar: ${i.profile.name}`;}
  else if(a.kind==='receive-damage'){

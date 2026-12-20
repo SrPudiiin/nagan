@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { itemModels, materialModels, allCatalogModels, creationCatalog, creationAvailability, modelProfile, findModel } from './item-catalog';
+import { itemModels, materialModels, allCatalogModels, listedCatalogModels, creationCatalog, creationAvailability, modelProfile, findModel } from './item-catalog';
 import { emptySheet, money, equipmentCostNr, validateSheet, permanent, resourceTotals, normalizeResources } from './rules';
 import { totalNr, coinsFromNr, payCoins, priceToNr, formatCoins } from './money';
 import { applySheetAction, migrateLegacy } from './combat';
@@ -27,19 +27,20 @@ function action(overrides: Record<string, unknown>) {
 }
 
 describe('catálogo completo nas listas', () => {
-  it('494 modelos de equipamento + 21 materiais = 515 listados, sem truncamento', () => {
+  it('Aura/Ego fora do catálogo: 506 listados (515 internos − 9 Aura), sem truncamento', () => {
     expect(itemModels).toHaveLength(494);
     expect(materialModels).toHaveLength(21);
     expect(allCatalogModels).toHaveLength(515);
-    expect(creationCatalog).toHaveLength(515);
-    expect(byCategory(allCatalogModels)).toEqual({
+    expect(listedCatalogModels).toHaveLength(506);
+    expect(creationCatalog).toHaveLength(506);
+    expect(listedCatalogModels.some((m) => m.category === 'Aura' || m.quality === 'Aura' || m.quality === 'Ego')).toBe(false);
+    expect(byCategory(listedCatalogModels)).toEqual({
       'Armas corpo a corpo': 42,
       'Armas à distância': 18,
       'Munições': 17,
       'Armaduras': 15,
       'Escudos': 11,
       'Equipamentos mágicos': 18,
-      'Aura': 9,
       'Acessórios': 40,
       'Equipamentos gerais': 149,
       'Consumíveis': 91,
@@ -48,7 +49,7 @@ describe('catálogo completo nas listas', () => {
     });
   });
 
-  it('compráveis na criação por categoria; Aura/Mágica/sem preço listados e sinalizados', () => {
+  it('compráveis na criação por categoria; Mágica/sem preço listados e sinalizados, Aura/Ego ausentes', () => {
     const purchasable = creationCatalog.filter((m) => creationAvailability(m).purchasable);
     expect(byCategory(purchasable)).toEqual({
       'Armas corpo a corpo': 42,

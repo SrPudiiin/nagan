@@ -20,6 +20,12 @@ export const materialModels:Model[]=catalog.materials.map(m=>({
  legacyId:m.legacyId,
 }) as unknown as Model);
 export const allCatalogModels:Model[]=[...itemModels,...materialModels];
+// Decisão do Emanuel: Aura e Ego NÃO são itens catalogados. As listas de
+// catálogo (criação, inventário/adicionar, loja) usam listedCatalogModels,
+// sem a categoria Aura (9 modelos) e sem qualidade Aura/Ego. allCatalogModels
+// continua existindo só internamente (findModel/resolução de instâncias e
+// entidades já existentes), nunca como lista exibida/comprável.
+export const listedCatalogModels:Model[]=allCatalogModels.filter(m=>m.category!=='Aura'&&m.quality!=='Aura'&&m.quality!=='Ego');
 // Fase 4: IDs estáveis do livro (seção+categoria+nome). IDs antigos do bundle
 // continuam legíveis via legacyId/idMap (snapshots e instâncias pré-0008).
 export const legacyIdMap:Record<string,string>=catalog.idMap;
@@ -199,7 +205,7 @@ export function creationAvailability(model:Model):CreationAvailability{
  if(profile.price===null)return {purchasable:false,reason:'Sem preço fechado no livro: valor definido pelo mestre.',priceSl:null,priceNr:null};
  return {purchasable:true,reason:'',priceSl:profile.price,priceNr:Math.round(profile.price*100)};
 }
-export const creationCatalog:Model[]=allCatalogModels;
+export const creationCatalog:Model[]=listedCatalogModels;
 
 // Munição convencional é vendida em pacote (9.6): preço é do pacote e a
 // instância nasce com a quantidade real de unidades.
