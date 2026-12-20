@@ -4,6 +4,9 @@ import { itemModels,modelProfile,createItem,itemState,legacyNames,inferredProper
 import { equipment } from './equipment';
 import { rollDice } from './dice';
 import { coinCountsSchema,totalNr,payCoins,priceToNr,formatCoins,formatTotalNr,type CoinCounts } from './money';
+import { intelligenceMinimum } from './progression-model';
+import { techniqueUse } from './techniques-use';
+import type { AbilityParams } from './power-model';
 export const skillGrades=['Destreinado','Treinado','Experiente','Expert'];
 // Munições especiais do livro 9.6: qualquer arma com munição convencional aceita uma destas.
 export const specialAmmunition=['Perfurante','Serrilhada','Impacto','Incendiária','Silvante','Condutora','Corda','Marcação'] as const;
@@ -83,6 +86,29 @@ export function usableProperty(sheet:Sheet,item:Item,name:string){
 // Fortalecimento (9.9) e propriedades passivas equivalentes: bônus por tipo,
 // maior prevalece entre fontes equivalentes (acessório x fortalecimento).
 const passivePropertyBonuses:Record<string,[string,number]>={'Vitalidade':['pv',10],'Vigor Espiritual':['pk',10],'Fôlego':['pe',2],'Mobilidade':['movement',2],'Proteção Física':['rdPhysical',2],'Proteção Espiritual':['rdEnergy',2],'Precisão Espiritual':['karmaAccuracy',1],'Concentração':['mentalResistance',2],'Percepção Espiritual':['karmaDetection',2]};
+// Valor do atributo declarado nos parâmetros (INT_HALF=⌊INT/2⌋,
+// INT_QUARTER=⌊INT/4⌋, demais atributo permanente integral).
+export function abilityAttributeValue(sheet:Sheet,attribute:AbilityParams['attribute']):number{
+ if(!attribute)return 0;
+ if(attribute==='INT_HALF')return Math.floor(permanent(sheet,'INT')/2);
+ if(attribute==='INT_QUARTER')return Math.floor(permanent(sheet,'INT')/4);
+ return permanent(sheet,attribute);
+}
+// Bônus numéricos de uma habilidade parametrizada: stat pode listar vários
+// destinos separados por vírgula (ex.: Fortificação rdPhysical,rdEnergy);
+// rd/ca sem stat usam os destinos padrão. Valor = flat + atributo declarado.
+export function abilityBonusEntries(sheet:Sheet,name:string,params:AbilityParams,groupPrefix:string):Bonus[]{
+ let stats=params.stat.split(',').map(s=>s.trim()).filter(Boolean);
+ if(params.effectKind==='ca'&&!stats.length)stats=['ca'];
+ if(params.effectKind==='rd'&&(!stats.length||stats.includes('rd')))stats=['rdPhysical','rdEnergy'];
+ const value=params.flat+abilityAttributeValue(sheet,params.attribute);
+ return stats.map(stat=>({source:name,stat,value,group:`${groupPrefix}:${stat}`}));
+}
+function drawbackEntry(name:string,params:AbilityParams):Bonus[]{
+ return params.drawbackStat&&params.drawbackValue<0
+  ?[{source:name,stat:params.drawbackStat,value:params.drawbackValue,group:`ability-drawback:${name}:${params.drawbackStat}`}]
+  :[];
+}
 export function equipmentBonuses(sheet:Sheet,items:Item[],state:CombatState):Bonus[]{
  const all:Bonus[]=[...state.bonuses,...(state.strengthening?.bonuses??[])];
  const add=(i:Item,stat:string,value:number,group:string)=>all.push({source:i.profile.name,stat,value,group});
@@ -109,6 +135,19 @@ export function equipmentBonuses(sheet:Sheet,items:Item[],state:CombatState):Bon
   for(const [property,[stat,value]] of Object.entries(passivePropertyBonuses)){
    if(hasProperty(i,property)&&usableProperty(sheet,i,property))add(i,stat,value,`accessory:${stat}`);
   }
+ }
+ // Habilidades ativas (sustentadas/temporárias): bônus gravados na ativação,
+ // grupo 'ability:<stat>' — entre ativas do mesmo stat prevalece o maior.
+ for(const active of state.activeAbilities)all.push(...active.bonuses);
+ // Passivas parametrizadas (7.5-D): bônus numéricos sobre a mesma
+ // característica não acumulam — grupo 'ability-passive:<stat>', maior
+ // prevalece via sumBonuses. Ônus em grupo próprio, sempre aplicado.
+ for(const ability of sheet.progression?.abilities??[]){
+  const params=ability.params;
+  if(!params||params.type!=='passiva'||params.manualUse)continue;
+  if(['bonus','rd','ca'].includes(params.effectKind))
+   all.push(...abilityBonusEntries(sheet,ability.name,params,'ability-passive'));
+  all.push(...drawbackEntry(ability.name,params));
  }
  return all;
 }
@@ -507,7 +546,52 @@ export function applySheetAction(original:Sheet,originalItems:Item[],originalSta
  else if(a.kind==='consume'){const i=find(),p=i.profile;if(p.category!=='Consumíveis')throw new Error('Selecione um consumível.');if(state.conditions.includes('Enjoado'))throw new Error('Enjoado impede consumo voluntário.');const recovery=Object.keys(p.recover).length>0;state.recoveryTimes=state.recoveryTimes.filter(t=>now-t<600000);if(recovery&&(state.recoveryTimes.length>=2||state.inCombat&&state.recoveryCombat>=2))throw new Error('Limite de duas recuperações por combate e a cada 10 minutos.');let pe=state.inCombat?1:0,pk=0;const cost=p.description.match(/PE\/PK: (\d+)\/(\d+)/);if(cost){pe=Number(cost[1]);pk=Number(cost[2]);}const required=p.description.match(/INT: (\d+)/);if(required&&permanent(sheet,'INT')<Number(required[1]))throw new Error('INT insuficiente para o pergaminho.');if(p.description.includes('Custo e efeito:'))pe=Number(p.description.match(/Custo e efeito: (\d+) PE/)?.[1]??pe);resource('pe',-pe);resource('pk',-pk);spend(i.id);const recovered:Record<string,unknown>={};for(const [key,formula] of Object.entries(p.recover)){if(key!=='pv'&&key!=='pe'&&key!=='pk')continue;if(key==='pv'&&state.conditions.includes('Definhando')||key==='pk'&&state.conditions.includes('Drenado'))throw new Error('Condição impede essa recuperação.');const result=rollDice(formula,variables(sheet));resource(key,result.total);recovered[key]=result;}if(recovery){state.recoveryTimes.push(now);if(state.inCombat)state.recoveryCombat+=1;}if(p.description.includes('Duração:')){const duration=Number(p.description.match(/Duração: (\d+)/)?.[1]??0);state.strengthening={name:p.name,expires:state.turn+duration,bonuses:p.bonuses};}
   details={item:p.name,recovered,peCost:pe,pkCost:pk,effect:p.description};label=`Consumido: ${p.name}`;
  }
- else if(a.kind==='turn'){state.turn+=1;state.used=[];state.reaction=true;state.totalDefense='';state.counterattack=false;state.retaliation=false;state.repulsoraItem='';state.fortified='';state.followUp=null;if(state.strengthening&&state.strengthening.expires<=state.turn)state.strengthening=null;label='Início do turno';}
+ else if(a.kind==='turn'){
+  state.turn+=1;state.used=[];state.reaction=true;state.totalDefense='';state.counterattack=false;state.retaliation=false;state.repulsoraItem='';state.fortified='';state.followUp=null;
+  if(state.strengthening&&state.strengthening.expires<=state.turn)state.strengthening=null;
+  // Habilidades sustentadas/temporárias: manutenção PE/PK no início do turno
+  // (PK de manutenção sem desconto de Espiritual, que é de ativação). Sem
+  // saldo, a habilidade encerra sem saldo negativo. Depois, duração finita
+  // decrementa e expira ao zerar; sustentada sem duração fixa não expira.
+  const maintenance:Record<string,unknown>[]=[],endedAbilities:Record<string,unknown>[]=[],expiredAbilities:Record<string,unknown>[]=[],regen:Record<string,unknown>[]=[];
+  const totals=resourceTotals(sheet);
+  const current=()=>sheet.resources??{pv:totals.pv,pe:totals.pe,pk:totals.pk};
+  for(const active of [...state.activeAbilities]){
+   if(active.maintenancePe||active.maintenancePk){
+    if(current().pe<active.maintenancePe||current().pk<active.maintenancePk){
+     state.activeAbilities=state.activeAbilities.filter(x=>x!==active);
+     endedAbilities.push({abilityId:active.abilityId,name:active.name,reason:'sem saldo para a manutenção',maintenancePe:active.maintenancePe,maintenancePk:active.maintenancePk});
+     continue;
+    }
+    resource('pe',-active.maintenancePe);resource('pk',-active.maintenancePk);
+    maintenance.push({abilityId:active.abilityId,name:active.name,peCost:active.maintenancePe,pkCost:active.maintenancePk});
+   }
+   // Regeneração sustentada: cura após a manutenção (primeira recuperação no
+   // turno seguinte à ativação). Dados gravados na ativação como bônus
+   // interno stat 'regen' (value=quantidade, group traz as faces).
+   const regenEntry=active.bonuses.find(b=>b.stat==='regen');
+   if(regenEntry&&regenEntry.value>0){
+    const sides=Number(regenEntry.group.match(/d(\d+)$/)?.[1]??6);
+    const ability=sheet.progression?.abilities.find(x=>x.id===active.abilityId||x.name===active.abilityId);
+    const params=ability?(ability.params??techniqueUse(ability.kind,ability.name,ability.level)):null;
+    const attributeValue=params?abilityAttributeValue(sheet,params.attribute):0;
+    const roll=rollDice(`${regenEntry.value}d${sides}`);
+    const rolled=Math.max(0,roll.total+attributeValue+(params?.flat??0));
+    const before=current().pv;
+    resource('pv',rolled);
+    regen.push({abilityId:active.abilityId,name:active.name,roll,attributeValue,rolled,healed:current().pv-before,before,after:current().pv});
+   }
+   if(active.remainingTurns>0){
+    active.remainingTurns-=1;
+    if(active.remainingTurns<=0){
+     state.activeAbilities=state.activeAbilities.filter(x=>x!==active);
+     expiredAbilities.push({abilityId:active.abilityId,name:active.name});
+    }
+   }
+  }
+  details={turn:state.turn,maintenance,endedAbilities,expiredAbilities,regen};
+  label='Início do turno';
+ }
  else if(a.kind==='combat'){state.inCombat=a.inCombat;state.recoveryCombat=0;state.used=[];state.totalDefense='';state.reaction=true;state.counterattack=false;state.retaliation=false;state.repulsoraItem='';state.fortified='';state.followUp=null;label=a.inCombat?'Combate iniciado':'Combate encerrado';}
  else if(a.kind==='conditions'){state.conditions=a.conditions;label='Condições atualizadas';}
  else if(a.kind==='defense'){const i=find();if(i.profile.entityKind==='ego'&&i.pv===0)throw new Error('Ego em Colapso não defende; Colapso durante Defesa Total encerra a defesa (9.11).');if(i.profile.entityKind==='ego'&&i.profile.entityForm==='humana')throw new Error('Forma humana do Ego: CA 10, sem Defesa Total convencional salvo habilidades específicas (9.11).');if(i.profile.category!=='Escudos'||!i.slot||!functional(i)||!trained(sheet,'Escudos')||permanent(sheet,'FOR')<i.profile.strength)throw new Error('Defesa Total exige escudo funcional, proficiência e FOR suficiente.');if(!state.inCombat)throw new Error('Inicie o combate.');resource('pe',-4);state.totalDefense=i.id;label='Defesa Total';details={peCost:4,shield:i.profile.name,baluarte:usableProperty(sheet,i,'Baluarte')?{caBonus:2,appliesTo:'aliados adjacentes atrás do escudo contra ataques à distância',note:'Não soma cobertura equivalente ou maior (9.3).'}:null};}
@@ -540,6 +624,22 @@ export function applySheetAction(original:Sheet,originalItems:Item[],originalSta
   let shieldName:string|null=null,shieldStructural=0,shieldExcess:number|null=null;
   const shield=items.find(i=>i.id===state.totalDefense);
   let absorcao:Record<string,unknown>|null=null;
+  // Barreira de habilidade ativa absorve antes do PV, e o excedente segue o
+  // fluxo atual (escudo/RD/desgaste). Só dano físico/energético consome a
+  // reserva: mental/veneno/sangramento/ignore-armor passam direto. Reserva
+  // zerada pela absorção encerra aquela entrada ativa.
+  let barrierAbsorbed=0;const barrierSources:Record<string,unknown>[]=[];
+  if(physicalOrEnergy&&amount>0){
+   for(const active of [...state.activeAbilities]){
+    if(amount<=0)break;
+    if(active.barrier<=0)continue;
+    const absorbed=Math.min(active.barrier,amount);
+    active.barrier-=absorbed;amount-=absorbed;barrierAbsorbed+=absorbed;
+    const ended=active.barrier<=0;
+    if(ended)state.activeAbilities=state.activeAbilities.filter(x=>x!==active);
+    barrierSources.push({abilityId:active.abilityId,name:active.name,absorbed,remaining:active.barrier,ended});
+   }
+  }
   if(shield&&functional(shield)&&a.interceptable&&physicalOrEnergy){
    const rde=shield.profile.rde+(usableProperty(sheet,shield,'Reforçada')?2:0);
    shieldStructural=Math.max(0,amount*(a.demolishing?2:1)-rde);
@@ -597,7 +697,7 @@ export function applySheetAction(original:Sheet,originalItems:Item[],originalSta
   }
   details={damageKind:kind,grossDamage,interceptable:a.interceptable,demolishing:a.demolishing,
    shield:shieldName,structural:shieldStructural,shieldStructural,excess:shieldExcess,shieldExcess,
-   applyRD:a.applyRD,rdApplied,rdSources,cushion,absorcao,absorbent,personalDamage:amount,
+   applyRD:a.applyRD,rdApplied,rdSources,cushion,absorcao,absorbent,barrierAbsorbed,barrierSources,personalDamage:amount,
    armor:armor?.profile.name??null,armorStructural,before:current,after:sheet.resources.pv};
   label='Dano recebido';}
   else if(a.kind==='recover-thrown'){
@@ -784,6 +884,111 @@ export function applySheetAction(original:Sheet,originalItems:Item[],originalSta
     details={property:name,bonus:2,peCost:2,attribute:a.attribute,success:test.success,opposed:test,conditions:state.conditions};
     label=`Escapar (Flexível): ${i.profile.name}`;
    }else throw new Error('Propriedade manual/pendente: resolver com o mestre, sem cobrança.');
+  }
+  else if(a.kind==='ability'){
+   // Uso de habilidade parametrizada (Única com params) ou técnica oficial
+   // estruturada (Comum/Física). Legada sem params e sem técnica estruturada,
+   // ou manualUse, nunca cobra automaticamente: uso manual com o mestre.
+   const ability=(sheet.progression?.abilities??[]).find(x=>x.id===a.abilityId)
+    ??(sheet.progression?.abilities??[]).find(x=>x.name===a.abilityId);
+   if(!ability)throw new Error('Habilidade não encontrada na ficha.');
+   const useLevel=a.useLevel||ability.level;
+   if(useLevel>ability.level)throw new Error(`Nível ${useLevel} acima do aprendido (${ability.level}) em ${ability.name}.`);
+   // Nível inferior de técnica oficial usa os custos próprios daquele nível;
+   // no nível aprendido, params registrados prevalecem sobre o catálogo.
+   const structured=techniqueUse(ability.kind,ability.name,useLevel);
+   const params=(useLevel<ability.level&&structured)?structured:(ability.params??structured);
+   if(!params)throw new Error(`${ability.name} não parametrizada — uso manual com o mestre, sem cobrança automática.`);
+   if(params.manualUse)throw new Error(`${ability.name}: uso manual com o mestre, sem cobrança automática.`);
+   if(params.type==='passiva')throw new Error(`${ability.name} é passiva: já está ativa, sem custo de ativação.`);
+   // INT permanente mínima do nível usado (7.3): redução abaixo do mínimo
+   // impede o uso sem apagar o conhecimento. Física não exige INT.
+   if(ability.kind==='unique'||ability.kind==='karma'){
+    const minimum=intelligenceMinimum[useLevel]??0;
+    if(permanent(sheet,'INT')<minimum)throw new Error(`INT permanente ${permanent(sheet,'INT')} abaixo do mínimo ${minimum} para usar ${ability.name} no nível ${useLevel}.`);
+   }
+   const entersActive=params.type==='sustentada'||params.maintenancePe>0||params.maintenancePk>0
+    ||params.durationTurns>0||['barreira','rd','ca','bonus'].includes(params.effectKind);
+   if(entersActive&&state.activeAbilities.some(x=>x.abilityId===ability.id))
+    throw new Error(`${ability.name} já está ativa: encerre-a antes de ativar de novo.`);
+   if(params.reactionCost&&!state.reaction)throw new Error('Reação indisponível.');
+   // Valida todos os saldos antes de debitar qualquer recurso.
+   const totals=resourceTotals(sheet);
+   const current=sheet.resources??{pv:totals.pv,pe:totals.pe,pk:totals.pk};
+   if(current.pe<params.activationPe)throw new Error('PE insuficiente.');
+   if(current.pk<pkCostPreview(params.activationPk))throw new Error('PK insuficiente.');
+   resource('pe',-params.activationPe);
+   const pkCost=params.activationPk>0?chargePkActivation(params.activationPk):0;
+   if(params.reactionCost)state.reaction=false;
+   const attributeValue=abilityAttributeValue(sheet,params.attribute);
+   const effect:Record<string,unknown>={};
+   let activeEntry:CombatState['activeAbilities'][number]|null=null;
+   const registerActive=(bonuses:Bonus[],barrier=0)=>{
+    activeEntry={abilityId:ability.id,name:ability.name,
+     remainingTurns:params.type==='sustentada'?params.durationTurns:(params.durationTurns||1),
+     barrier,maintenancePe:params.maintenancePe,maintenancePk:params.maintenancePk,bonuses};
+    state.activeAbilities.push(activeEntry);
+    effect['active']=activeEntry;
+   };
+   if(params.effectKind==='dano'&&params.type!=='sustentada'){
+    const roll=params.diceCount>0?rollDice(`${params.diceCount}d${params.diceSides}`):null;
+    const total=Math.max(0,(roll?.total??0)+attributeValue+params.flat);
+    Object.assign(effect,{roll,diceTotal:roll?.total??0,attribute:params.attribute,attributeValue,flat:params.flat,total,damage:total,
+     output:`${params.diceCount>0?`${params.diceCount}d${params.diceSides}: ${roll?.total}`:'sem dados'}${params.attribute?` + ${params.attribute}: ${attributeValue}`:''}${params.flat?` + fixo: ${params.flat}`:''} = ${total}`});
+    if(params.maintenancePe>0||params.maintenancePk>0)registerActive(drawbackEntry(ability.name,params));
+   }else if(params.effectKind==='cura'&&params.type!=='sustentada'){
+    const roll=params.diceCount>0?rollDice(`${params.diceCount}d${params.diceSides}`):null;
+    const rolled=Math.max(0,(roll?.total??0)+attributeValue+params.flat);
+    const before=(sheet.resources??current).pv;
+    resource('pv',rolled);
+    const after=sheet.resources?.pv??before;
+    Object.assign(effect,{roll,diceTotal:roll?.total??0,attribute:params.attribute,attributeValue,flat:params.flat,rolled,healed:after-before,before,after});
+    if(params.maintenancePe>0||params.maintenancePk>0)registerActive(drawbackEntry(ability.name,params));
+   }else if(params.effectKind==='cura'){
+    // Sustentada: sem cura imediata; recupera no início dos turnos seguintes
+    // após a manutenção. Dados gravados como bônus interno 'regen'.
+    const bonuses:Bonus[]=[...drawbackEntry(ability.name,params)];
+    if(params.diceCount>0)bonuses.push({source:ability.name,stat:'regen',value:params.diceCount,group:`ability:regen:d${params.diceSides}`});
+    registerActive(bonuses);
+    Object.assign(effect,{regen:{diceCount:params.diceCount,diceSides:params.diceSides,attribute:params.attribute,attributeValue},
+     note:'Primeira recuperação no início do próximo turno, após a manutenção.'});
+   }else if(['barreira','rd','ca','bonus'].includes(params.effectKind)){
+    const bonuses=[...abilityBonusEntries(sheet,ability.name,params,'ability'),...drawbackEntry(ability.name,params)];
+    const barrier=params.effectKind==='barreira'?Math.max(0,params.flat+attributeValue):0;
+    registerActive(bonuses,barrier);
+    Object.assign(effect,{bonuses,barrier,attribute:params.attribute,attributeValue,flat:params.flat});
+    if(params.diceCount>0)Object.assign(effect,{dice:{count:params.diceCount,sides:params.diceSides},
+     note:'Parcela em dados por acerto/uso registrada; rolagem com o mestre.'});
+   }else{
+    // condicao/manual parametrizado: cobra e registra; efeito narrativo
+    // declarado, resolvido com o mestre. Sustentada entra ativa para a
+    // manutenção ser cobrada nos turnos seguintes.
+    if(entersActive){
+     const bonuses=[...(params.stat?abilityBonusEntries(sheet,ability.name,params,'ability'):[]),...drawbackEntry(ability.name,params)];
+     registerActive(bonuses);
+    }
+    Object.assign(effect,{manual:true,condition:params.condition||null,cd:params.cd||null,
+     resistanceAttribute:params.resistanceAttribute||null,flat:params.flat,
+     note:'Efeito declarado resolvido com o mestre; custos cobrados e uso registrado.'});
+    if(params.effectKind==='dano')Object.assign(effect,{dice:{count:params.diceCount,sides:params.diceSides},
+     note:'Dano sustentado por acerto/turno registrado; rolagem com o mestre.'});
+   }
+   const note=(params as {note?:string}).note;
+   details={abilityId:ability.id,name:ability.name,kind:ability.kind,level:ability.level,useLevel,
+    category:params.category,type:params.type,effectKind:params.effectKind,
+    peCost:params.activationPe,pkCost,reactionCost:params.reactionCost,
+    maintenancePe:params.maintenancePe,maintenancePk:params.maintenancePk,
+    rangeM:params.rangeM,radiusM:params.radiusM,durationTurns:params.durationTurns,
+    inReview:Boolean((params as {inReview?:boolean}).inReview),...(note?{techniqueNote:note}:{}),...effect};
+   label=`Habilidade: ${ability.name}${ability.kind==='karma'?` ${['','I','II','III'][useLevel]??useLevel}`:''}`;
+  }
+  else if(a.kind==='end-ability'){
+   const active=state.activeAbilities.find(x=>x.abilityId===a.abilityId)
+    ??state.activeAbilities.find(x=>x.name===a.abilityId);
+   if(!active)throw new Error('Habilidade não está ativa.');
+   state.activeAbilities=state.activeAbilities.filter(x=>x!==active);
+   details={abilityId:active.abilityId,name:active.name,ended:true,barrier:active.barrier};
+   label=`Encerrar: ${active.name}`;
   }
 
  if(state.fortified&&!items.some(i=>i.id===state.fortified&&i.slot&&functional(i)))state.fortified='';

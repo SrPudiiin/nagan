@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { PlayerShell, SectionHeading } from "@/components/PlayerShell";
 import { naganSheetOptions } from "@/lib/nagan/queries";
 import { getHeritage, getRace } from "@/lib/nagan/rules";
-import { CharacterPortrait, DerivedSummary, RacialText } from "./SheetParts";
+import { CharacterPortrait, DerivedSummary } from "./SheetParts";
 import { sheetStatus } from "./CharacterList";
 import { ProgressionPanel } from "./ProgressionPanel";
 import { CharacterRanking } from "./CharacterRanking";
@@ -15,6 +15,7 @@ import { SheetSkills } from "./SheetSkills";
 import { SheetDice } from "./SheetDice";
 import { SheetInventory } from "./SheetInventory";
 import { SheetEntities } from "./SheetEntities";
+import { SheetAbilitiesPanel } from "./SheetAbilities";
 import {
   BonusOrigins,
   LegacyBelongings,
@@ -165,59 +166,7 @@ export function CharacterSheet({ id }: { id: string }) {
                 <LegacyBelongings sheet={s} />
               </div>
             ),
-            habilidades: (
-              <div className="grid gap-8 lg:grid-cols-2">
-                <section>
-                  <h2 className="mb-5 border-b border-border pb-3 text-lg text-primary">
-                    HABILIDADES RACIAIS E HERANÇA
-                  </h2>
-                  <RacialText sheet={s} />
-                </section>
-                <section>
-                  <h2 className="mb-5 border-b border-border pb-3 text-lg text-primary">
-                    PODER BASE
-                  </h2>
-                  {Object.entries(s.power)
-                    .filter(([, value]) => value)
-                    .map(([key, value]) => (
-                      <p key={key} className="mb-3 whitespace-pre-wrap break-words text-sm">
-                        {value}
-                      </p>
-                    ))}
-                  <p className="mt-4 text-xs text-term-warn">
-                    Conceito narrativo · sem benefício mecânico
-                  </p>
-                  <h2 className="mb-5 mt-8 border-b border-border pb-3 text-lg text-primary">
-                    CLASSE
-                  </h2>
-                  <dl className="space-y-3 text-sm">
-                    <div>
-                      <dt className="text-muted-foreground">Classe pretendida</dt>
-                      <dd className="mt-1">
-                        {s.intendedClass || "Não definida"} ·{" "}
-                        {classGrades[s.progression?.classGrade ?? 0]}
-                      </dd>
-                    </div>
-                    {s.specialization && (
-                      <div>
-                        <dt className="text-muted-foreground">Especialização</dt>
-                        <dd className="mt-1">{s.specialization}</dd>
-                      </div>
-                    )}
-                    {s.classIdentity && (
-                      <div>
-                        <dt className="text-muted-foreground">Identidade de classe</dt>
-                        <dd className="mt-1 whitespace-pre-wrap break-words">{s.classIdentity}</dd>
-                      </div>
-                    )}
-                  </dl>
-                  <p className="mt-5 text-xs leading-relaxed text-muted-foreground">
-                    Técnicas, habilidades únicas e habilidades de classe adquiridas são investidas e
-                    aprovadas na aba Progressão, onde ficam registradas com seus custos.
-                  </p>
-                </section>
-              </div>
-            ),
+            habilidades: <SheetAbilitiesPanel sheet={s} />,
             progressao: (
               <div>
                 <ProgressionPanel id={id} sheet={s} canEdit={data.canEdit} draft={draft} />
