@@ -16,10 +16,13 @@ export const getNaganSheet=createServerFn({method:'GET'}).middleware([requireSup
  const result=await client.from('player_character_sheets').select('*').eq('id',data.id).maybeSingle();
  if(result.error)throw new Error(unavailable);
  if(!result.data)throw new Error('Ficha não encontrada ou sem permissão de acesso.');
- const [history,profile,role]=await Promise.all([client.from('player_character_sheet_history').select('version,status,created_at').eq('sheet_id',data.id).order('version',{ascending:false}).limit(30),context.supabase.from('profiles').select('username').eq('id',context.userId).maybeSingle(),context.supabase.rpc('has_player_admin')]);
+ const [history,profile,role]=await Promise.all([client.from('player_character_sheet_history').select('version,status,created_at,actor_id').eq('sheet_id',data.id).order('version',{ascending:false}).limit(30),context.supabase.from('profiles').select('username').eq('id',context.userId).maybeSingle(),context.supabase.rpc('has_player_admin')]);
  const progression=await client.from('player_progression').select('state').eq('sheet_id',data.id).single();
  if(progression.error)throw new Error(unavailable);
- return {row:{...result.data,sheet:{...sheetSchema.parse(result.data.sheet),progression:progressionSchema.parse(progression.data.state)}},history:history.data??[],username:profile.data?.username??'Jogador',canEdit:result.data.owner_id===context.userId||Boolean(role.data)};
+ const isAdmin=Boolean(role.data);const isOwner=result.data.owner_id===context.userId;
+ let ownerUsername='';
+ if(isAdmin&&!isOwner){try{const {supabaseAdmin}=await import('@/integrations/supabase/client.server');const owner=await supabaseAdmin.from('profiles').select('username').eq('id',result.data.owner_id).maybeSingle();ownerUsername=owner.data?.username??'';}catch{ownerUsername='';}}
+ return {row:{...result.data,sheet:{...sheetSchema.parse(result.data.sheet),progression:progressionSchema.parse(progression.data.state)}},history:history.data??[],username:profile.data?.username??'Jogador',canEdit:isOwner||isAdmin,isAdmin,isOwner,ownerUsername};
 });
 export const saveNaganSheet=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(z.object({id:z.string().uuid().nullable(),version:z.number().int().nonnegative(),sheet:sheetSchema,status:statusSchema})).handler(async({data,context})=>{
  const client=context.supabase;

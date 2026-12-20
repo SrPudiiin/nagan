@@ -5,6 +5,14 @@ import { attributes, sheetSchema, permanent, isEgo, normalizeResources, resource
 import { progressionSchema } from './progression-model';
 import { applyPointDelta, buildPointMovementDetails } from './progression-history';
 import { extractRollCard, ROLL_ACTION_KINDS } from './roll-card';
+import {
+  confirmNameMatches,
+  fallbackAdjustPoints,
+  fallbackDeleteSheet,
+  fallbackSetAttributes,
+  isMissingFunctionError,
+  type AdminDbClient,
+} from './admin-fallback';
 
 // Aba ADM ampliada: PT/PA, atributos permanentes sem custo e exclusão forte.
 // Tudo exige admin temporário verificado no backend (has_player_admin) e as
@@ -39,24 +47,77 @@ export function applyAdminAttributes(sheet: Sheet, targets: AttributeTargets): S
   return updated;
 }
 
-async function requireAdmin(context: { supabase: { rpc: (name: 'has_player_admin') => PromiseLike<{ data: unknown }> } }) {
+export const ADMIN_SESSION_EXPIRED = 'Sessão administrativa expirada';
+
+async function requireAdmin(context: {
+  userId: string;
+  supabase: {
+    rpc: (name: 'has_player_admin') => PromiseLike<{ data: unknown }>;
+    from: (table: string) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
+  };
+}) {
   const admin = await context.supabase.rpc('has_player_admin');
-  if (!admin.data) throw new Error('Acesso negado: ação exclusiva do administrador.');
+  if (admin.data) return;
+  // Distingue sessão vencida (reabrir com a senha, sem perder o lugar) de
+  // quem nunca desbloqueou o painel.
+  let expired = false;
+  try {
+    const role = await context.supabase
+      .from('user_roles')
+      .select('expires_at')
+      .eq('user_id', context.userId)
+      .maybeSingle();
+    expired = Boolean(role.data?.expires_at);
+  } catch {
+    expired = false;
+  }
+  throw new Error(
+    expired
+      ? `${ADMIN_SESSION_EXPIRED}: digite a senha do ADM novamente para continuar de onde parou.`
+      : 'Acesso negado: desbloqueie o painel ADM com a senha para esta ação.',
+  );
 }
 
 export const listAdminSheets = createServerFn({ method: 'GET' })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await requireAdmin(context);
-    const [sheets, progressions, audit] = await Promise.all([
+    const [sheets, progressions, audit, materials, entities, initialPt] = await Promise.all([
       context.supabase.from('player_character_sheets').select('id,owner_id,status,version,sheet,updated_at').order('updated_at', { ascending: false }).limit(500),
       context.supabase.from('player_progression').select('sheet_id,pa,pt,allow_manual').limit(1000),
       context.supabase.from('player_admin_audit').select('*').order('created_at', { ascending: false }).limit(50),
+      // Sondas das migrações 0008-0011: a tela do ADM diz exatamente o que
+      // falta no banco em vez de falhar em silêncio.
+      context.supabase.from('player_item_materials').select('id').limit(1),
+      context.supabase.from('player_special_entities').select('id').limit(1),
+      context.supabase.from('player_progression').select('initial_pt_state').limit(1),
     ]);
-    if (sheets.error) throw new Error('Não foi possível listar as fichas.');
+    if (sheets.error) throw new Error(`Não foi possível listar as fichas. (${sheets.error.message})`);
+    const missingMigrations: string[] = [];
+    if (materials.error) missingMigrations.push('0008');
+    if (entities.error) missingMigrations.push('0009');
+    if (initialPt.error) missingMigrations.push('0010');
+    if (audit.error) missingMigrations.push('0011');
+    // Nome de usuário do dono de cada ficha (profiles só é legível pelo
+    // próprio dono via RLS; o ADM já reverificado lê pelo cliente
+    // privilegiado, só id + username).
+    const ownerNames = new Map<string, string>();
+    try {
+      const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+      const ownerIds = [...new Set((sheets.data ?? []).map((row) => row.owner_id))];
+      if (ownerIds.length) {
+        const profiles = await supabaseAdmin.from('profiles').select('id,username').in('id', ownerIds);
+        for (const profile of profiles.data ?? []) {
+          if (profile.username) ownerNames.set(profile.id, profile.username);
+        }
+      }
+    } catch {
+      // Sem username, a tela usa o campo Jogador da ficha.
+    }
     const bySheet = new Map((progressions.data ?? []).map((row) => [row.sheet_id, row]));
     return {
       auditUnavailable: Boolean(audit.error),
+      missingMigrations,
       audit: audit.error ? [] : (audit.data ?? []),
       sheets: (sheets.data ?? []).map((row) => {
         let sheet: Sheet | null = null;
@@ -65,6 +126,8 @@ export const listAdminSheets = createServerFn({ method: 'GET' })
         return {
           id: row.id,
           ownerId: row.owner_id,
+          ownerUsername: ownerNames.get(row.owner_id) ?? '',
+          mine: row.owner_id === context.userId,
           status: row.status,
           version: row.version,
           name: sheet?.identity.name || 'Personagem sem nome',
@@ -129,7 +192,30 @@ export const adminAdjustPoints = createServerFn({ method: 'POST' })
       _resources: { ...totals, raceName: getRace(updated)?.name ?? '', pvCurrent: updated.resources?.pv ?? totals.pv, pkCurrent: updated.resources?.pk ?? totals.pk },
       _details: details,
     });
-    if (result.error) throw new Error(`Ajuste não gravado: aplique a migração 0011. (${result.error.message})`);
+    let viaFallback = false;
+    if (result.error) {
+      if (!isMissingFunctionError(result.error)) {
+        throw new Error(`Ajuste não gravado: ${result.error.message}`);
+      }
+      // Migração 0011 ausente: caminho alternativo no servidor, com guarda
+      // de versão/saldo, histórico e auditoria (admin-fallback.ts).
+      viaFallback = true;
+      await fallbackAdjustPoints(supabaseAdmin as unknown as AdminDbClient, {
+        actorId: context.userId,
+        sheetId: data.sheetId,
+        sheetName: sheet.identity.name,
+        progressionVersion: p.data.version,
+        paBefore: balanceBefore.pa,
+        ptBefore: balanceBefore.pt,
+        paReceived: p.data.pa_received ?? 0,
+        ptReceived: p.data.pt_received ?? 0,
+        paDelta: data.paDelta,
+        ptDelta: data.ptDelta,
+        requestId: data.requestId,
+        reason: data.reason,
+        details,
+      });
+    }
     // Confirma a gravação relendo o saldo: nunca reportar sucesso sem o
     // banco mostrar o novo valor (feedback do Emanuel: ajuste "sumia").
     const { data: after } = await context.supabase
@@ -140,10 +226,10 @@ export const adminAdjustPoints = createServerFn({ method: 'POST' })
     const expected = { pa: balanceBefore.pa + data.paDelta, pt: balanceBefore.pt + data.ptDelta };
     if (!after || after.pa !== expected.pa || after.pt !== expected.pt) {
       throw new Error(
-        'Ajuste não confirmado no banco. Verifique se a migração 0011 foi aplicada no Lovable Cloud e tente novamente.',
+        'Ajuste não confirmado no banco. Atualize a lista e tente novamente; se persistir, confira as migrações no Lovable Cloud.',
       );
     }
-    return { ok: true, pa: after.pa, pt: after.pt };
+    return { ok: true, pa: after.pa, pt: after.pt, viaFallback };
   });
 
 export const adminSetAttributes = createServerFn({ method: 'POST' })
@@ -175,8 +261,26 @@ export const adminSetAttributes = createServerFn({ method: 'POST' })
       _sheet: updated,
       _resources: { ...totals, raceName: getRace(updated)?.name ?? '', pvCurrent: updated.resources?.pv ?? totals.pv, pkCurrent: updated.resources?.pk ?? totals.pk },
     });
-    if (result.error) throw new Error(`Atributos não gravados: aplique a migração 0011. (${result.error.message})`);
-    return { ok: true, before, after: data.targets };
+    let viaFallback = false;
+    if (result.error) {
+      if (!isMissingFunctionError(result.error)) {
+        throw new Error(`Atributos não gravados: ${result.error.message}`);
+      }
+      viaFallback = true;
+      await fallbackSetAttributes(supabaseAdmin as unknown as AdminDbClient, {
+        actorId: context.userId,
+        sheetId: data.sheetId,
+        sheetName: sheet.identity.name,
+        sheetVersion: s.data.version,
+        status: s.data.status,
+        sheet: updated,
+        resources: { ...totals, raceName: getRace(updated)?.name ?? '', pvCurrent: updated.resources?.pv ?? totals.pv, pkCurrent: updated.resources?.pk ?? totals.pk },
+        before,
+        after: data.targets,
+        reason: data.reason,
+      });
+    }
+    return { ok: true, before, after: data.targets, viaFallback };
   });
 
 export const adminDeleteSheet = createServerFn({ method: 'POST' })
@@ -188,18 +292,40 @@ export const adminDeleteSheet = createServerFn({ method: 'POST' })
   }))
   .handler(async ({ data, context }) => {
     await requireAdmin(context);
-    const { data: row } = await context.supabase.from('player_character_sheets').select('sheet').eq('id', data.sheetId).maybeSingle();
-    if (!row) throw new Error('Ficha não encontrada.');
+    const { data: row } = await context.supabase
+      .from('player_character_sheets')
+      .select('sheet,owner_id,status,record_id')
+      .eq('id', data.sheetId)
+      .maybeSingle();
+    if (!row) throw new Error('Ficha não encontrada (pode já ter sido excluída). Atualize a lista.');
     const name = sheetSchema.parse(row.sheet).identity.name;
-    if (data.confirmName !== name) throw new Error('Digite o nome exato do personagem para confirmar a exclusão.');
+    if (!confirmNameMatches(data.confirmName, name)) {
+      throw new Error(`Nome de confirmação não confere. Digite o nome do personagem: ${name}`);
+    }
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     const result = await supabaseAdmin.rpc('admin_delete_sheet', {
       _actor: context.userId,
       _sheet_id: data.sheetId,
-      _confirm_name: data.confirmName,
+      _confirm_name: name,
       _reason: data.reason,
     });
-    if (result.error) throw new Error(`Exclusão não executada: aplique a migração 0011. (${result.error.message})`);
+    let viaFallback = false;
+    if (result.error) {
+      if (!isMissingFunctionError(result.error)) {
+        throw new Error(`Exclusão não executada: ${result.error.message}`);
+      }
+      // Sem a RPC da 0011, exclui pelo caminho alternativo auditado.
+      viaFallback = true;
+      await fallbackDeleteSheet(supabaseAdmin as unknown as AdminDbClient, {
+        actorId: context.userId,
+        sheetId: data.sheetId,
+        sheetName: name,
+        ownerId: row.owner_id,
+        status: row.status,
+        recordId: row.record_id,
+        reason: data.reason,
+      });
+    }
     // Confirma que a ficha sumiu de verdade antes de reportar sucesso.
     const { data: remaining } = await context.supabase
       .from('player_character_sheets')
@@ -208,10 +334,10 @@ export const adminDeleteSheet = createServerFn({ method: 'POST' })
       .maybeSingle();
     if (remaining) {
       throw new Error(
-        'A ficha continua no banco após a exclusão. Verifique se a migração 0011 foi aplicada no Lovable Cloud e tente novamente.',
+        'A ficha continua no banco após a exclusão. Atualize a lista e tente novamente; se persistir, confira as migrações no Lovable Cloud.',
       );
     }
-    return { ok: true, name };
+    return { ok: true, name, viaFallback };
   });
 
 // Feed de rolagens do ADM: quem está com sessão administrativa vê o
