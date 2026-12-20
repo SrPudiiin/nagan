@@ -365,9 +365,10 @@ describe("Frente D — migração 0010 estrutural e idempotente", () => {
       entries: Array<{ idx: number; tag: string }>;
     };
     expect(journal.entries.at(-1)).toMatchObject({
-      idx: 10,
-      tag: "0010_initial_pt_and_evolution_history",
+      idx: 11,
+      tag: "0011_wallet_and_admin_sheets",
     });
+    expect(journal.entries[10]?.tag).toContain("0010");
     expect(journal.entries[9]?.tag).toContain("0009");
     const snap10 = JSON.parse(
       readFileSync("drizzle/migrations/meta/0010_snapshot.json", "utf8"),

@@ -77,7 +77,7 @@ describe('Fase 4 — IDs estáveis e contagens do livro', () => {
   it('add aceita ID antigo e grava o estável', () => {
     const sword = model('Espada Longa');
     const result = applySheetAction(sheet(), [], combatStateSchema.parse({}),
-      act('add', { modelId: sword.legacyId, quality: 'Ferro', amount: 1 }), false);
+      act('add', { modelId: sword.legacyId, quality: 'Ferro', amount: 1, reason: 'loot registrado' }), false);
     expect(result.items[0]?.model_id).toBe(sword.id);
   });
 });
@@ -135,10 +135,10 @@ describe('Fase 4 — limites de propriedades por qualidade', () => {
   it('ação add/upgrade grava escolhas e recusa acima do teto sem cobrar', () => {
     const sword = model('Espada Longa');
     const added = applySheetAction(sheet(), [], combatStateSchema.parse({}),
-      act('add', { modelId: sword.id, quality: 'Mágica', amount: 1, chosenProperties: ['Ígnea'] }), false);
+      act('add', { modelId: sword.id, quality: 'Mágica', amount: 1, chosenProperties: ['Ígnea'], reason: 'recompensa do mestre' }), false);
     expect(added.items[0]?.profile.properties).toContain('Ígnea');
     expect(() => applySheetAction(sheet(), [], combatStateSchema.parse({}),
-      act('add', { modelId: sword.id, quality: 'Mundana', amount: 1, chosenProperties: ['Ígnea'] }), false)).toThrow();
+      act('add', { modelId: sword.id, quality: 'Mundana', amount: 1, chosenProperties: ['Ígnea'], reason: 'recompensa do mestre' }), false)).toThrow();
   });
 
   it('Aura do catálogo tem 1 Propriedade de Aura e perfil provisório 9.5 marcado', () => {

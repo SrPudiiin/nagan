@@ -12,6 +12,8 @@ import {
   type Sheet,
 } from "@/lib/nagan/rules";
 import { basicKit, equipment } from "@/lib/nagan/equipment";
+import { formatCoins, formatTotalNr, totalNr } from "@/lib/nagan/money";
+import { findModel } from "@/lib/nagan/item-catalog";
 import { formatBreakdownLine, resourceBreakdown } from "@/lib/nagan/resource-breakdown";
 import type { CombatState, Item } from "@/lib/nagan/combat-model";
 import { AttributeSummary } from "./SheetParts";
@@ -355,12 +357,16 @@ export function LegacyBelongings({ sheet }: { sheet: Sheet }) {
           ))}
           {sheet.inventory.map((row) => (
             <li key={row.id}>
-              {row.quantity} × {equipment.find((entry) => entry.id === row.id)?.name ?? row.id}
+              {row.quantity} × {findModel(row.id)?.name ?? equipment.find((entry) => entry.id === row.id)?.name ?? row.id}
             </li>
           ))}
         </ul>
       )}
-      <p className="mt-4 font-mono text-term-warn">{money(sheet).cash} Sóis</p>
+      <p className="mt-4 font-mono text-term-warn">
+        {combat.wallet
+          ? `Carteira: ${formatCoins(combat.wallet.coins)} = ${formatTotalNr(totalNr(combat.wallet.coins))}`
+          : `Dinheiro inicial da criação: ${formatTotalNr(money(sheet).cashNr)} (carteira após a migração 0011)`}
+      </p>
     </section>
   );
 }

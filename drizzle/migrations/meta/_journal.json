@@ -78,6 +78,13 @@
       "when": 1797353549784,
       "tag": "0010_initial_pt_and_evolution_history",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797353549785,
+      "tag": "0011_wallet_and_admin_sheets",
+      "breakpoints": true
     }
   ]
 }

@@ -1,3 +1,4 @@
+import { useMemo,useState } from 'react';
 import { Plus,Minus,Check,UserRound,Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -6,11 +7,72 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Select,SelectContent,SelectItem,SelectTrigger,SelectValue } from '@/components/ui/select';
 import { attributes,attributeNames,races,classes,weaponProfiles,skills,proficiencies,permanent,racialBonus,getRace,getHeritage,pointTotal,skillCount,isEgo,money,validateSheet,type Sheet } from '@/lib/nagan/rules';
 import { basicKit,equipment,equipmentKits,mutationOptions } from '@/lib/nagan/equipment';
+import { creationCatalog,creationAvailability,findModel,legacyNames,packQuantity } from '@/lib/nagan/item-catalog';
+import { formatTotalNr } from '@/lib/nagan/money';
 import { AttributeSummary,ResourcesSummary,DerivedSummary,RacialText,CharacterPortrait } from './SheetParts';
 export const stepNames=['Identidade','Raça e herança','Atributos','Recursos','Identidade e classe','Perícias','Proficiências','Poder Base','Equipamentos','Revisão'];
 const identityLabels:Record<keyof Sheet['identity'],string>={name:'Nome do personagem',player:'Nome do jogador',portrait:'Retrato (endereço HTTPS)',age:'Idade',height:'Altura',weight:'Peso',gender:'Gênero (opcional)',appearance:'Aparência',personality:'Personalidade',story:'História',continent:'Continente de origem',birthplace:'Local de nascimento',ideals:'Ideais',goals:'Objetivos',fears:'Medos',bonds:'Vínculos',titles:'Títulos e alcunhas',languages:'Idiomas',campaign:'Campanha'};
 function Field({label,value,onChange,multiline=false}:{label:string;value:string;onChange:(v:string)=>void;multiline?:boolean}){return <label className="block space-y-2 text-sm"><span className="text-muted-foreground">{label}</span>{multiline?<Textarea aria-label={label} value={value} onChange={e=>onChange(e.target.value)} rows={3}/>:<Input aria-label={label} value={value} onChange={e=>onChange(e.target.value)}/>}</label>;}
 function Choose({label,value,options,onChange}:{label:string;value:string;options:string[];onChange:(v:string)=>void}){return <label className="block space-y-2 text-sm"><span className="text-muted-foreground">{label}</span><Select value={value||'none'} onValueChange={v=>onChange(v==='none'?'':v)}><SelectTrigger aria-label={label} className="w-full"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="none">Não definido</SelectItem>{options.map(o=><SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent></Select></label>;}
+function CreationShop({sheet:s,update}:{sheet:Sheet;update:(s:Sheet)=>void}){
+ const [query,setQuery]=useState('');const [category,setCategory]=useState('Todas');const [page,setPage]=useState(0);
+ const m=money(s);
+ const categories=useMemo(()=>['Todas',...new Set(creationCatalog.map(model=>model.category))],[]);
+ const filtered=useMemo(()=>creationCatalog.filter(model=>(category==='Todas'||model.category===category)&&(model.name+' '+model.category+' '+model.group).toLowerCase().includes(query.trim().toLowerCase())),[query,category]);
+ const pages=Math.max(1,Math.ceil(filtered.length/20));const safePage=Math.min(page,pages-1);
+ const visible=filtered.slice(safePage*20,safePage*20+20);
+ const purchasableCount=useMemo(()=>creationCatalog.filter(model=>creationAvailability(model).purchasable).length,[]);
+ const setQty=(id:string,q:number)=>update({...s,inventory:[...s.inventory.filter(r=>r.id!==id),...(q>0?[{id,quantity:q}]:[])]});
+ const applyKit=(name:string)=>{
+  const items=equipmentKits.find(k=>k.name===name)?.items??[];
+  const rows=new Map<string,number>();
+  for(const legacyId of items){
+   const modelName=legacyNames[legacyId];
+   const model=creationCatalog.find(candidate=>candidate.name===modelName&&creationAvailability(candidate).purchasable);
+   if(model)rows.set(model.id,(rows.get(model.id)??0)+(legacyId==='arrows'?2:1));
+   else if(['cm','cm-advanced','ingredients'].includes(legacyId))rows.set(legacyId,(rows.get(legacyId)??0)+1);
+  }
+  update({...s,inventory:[...rows].map(([id,quantity])=>({id,quantity}))});
+ };
+ return <>
+  <div className="mb-6 grid grid-cols-3 gap-3 border-y border-border py-4 text-center text-xs text-muted-foreground">
+   <div>Orçamento<p className="mt-2 font-mono text-lg text-primary">30 SL</p></div>
+   <div>Restante<p className={`mt-2 font-mono text-lg ${m.remainingNr<0?'text-destructive':'text-primary'}`}>{formatTotalNr(m.remainingNr)}</p></div>
+   <div>Dinheiro inicial<p className="mt-2 font-mono text-lg text-term-warn">{formatTotalNr(m.cashNr)}</p></div>
+  </div>
+  <p className="mb-4 text-sm text-muted-foreground">Catálogo completo do livro: {creationCatalog.length} modelos listados ({purchasableCount} compráveis na criação). Toda compra nasce <span className="text-primary">Mundana</span>, com preço Mundano e penalidades de categoria aplicadas. Aura, itens de qualidade oficial Mágica e itens sem preço fechado ficam listados e sinalizados para o mestre, sem compra genérica.</p>
+  <Choose label="Conjunto opcional (itens Mundanos)" value="" options={equipmentKits.map(k=>k.name)} onChange={applyKit}/>
+  <p className="my-4 text-xs text-term-warn">Cap. 9.18: orçamento de 30 SL em equipamentos + 5 SL em dinheiro; até 10 SL não gastos viram dinheiro na carteira. Preços de armas da seção 9.5 são provisórios.</p>
+  <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_220px]">
+   <Input aria-label="Buscar equipamento" placeholder="Buscar no catálogo completo" value={query} onChange={e=>{setQuery(e.target.value);setPage(0);}}/>
+   <Select value={category} onValueChange={v=>{setCategory(v);setPage(0);}}><SelectTrigger aria-label="Categoria do equipamento" className="w-full"><SelectValue/></SelectTrigger><SelectContent>{categories.map(c=><SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent></Select>
+  </div>
+  <p className="mb-3 text-xs text-muted-foreground">{filtered.length} itens encontrados · página {safePage+1} de {pages}</p>
+  <div className="space-y-1">{visible.map(model=>{
+   const availability=creationAvailability(model);
+   const qty=s.inventory.find(r=>r.id===model.id)?.quantity??0;
+   return <div key={model.id} className="flex items-center justify-between gap-3 border-b border-border py-3">
+    <div className="min-w-0">
+     <p className="text-sm">{model.name}</p>
+     <p className="text-xs text-muted-foreground">{model.category} · {model.group} · seção {model.section}</p>
+     {availability.purchasable?<p className="text-xs text-primary">Mundana · {formatTotalNr(availability.priceNr??0)}{packQuantity(model)>1?` · pacote de ${packQuantity(model)}`:''}</p>:<p className="text-xs text-term-warn">{availability.reason}</p>}
+    </div>
+    <div className="flex shrink-0 items-center gap-2">
+     <Button size="icon" variant="ghost" aria-label={`Remover ${model.name}`} disabled={qty===0} onClick={()=>setQty(model.id,qty-1)}><Minus size={14}/></Button>
+     <span className="w-8 text-center font-mono text-sm">{qty}</span>
+     <Button size="icon" variant="ghost" aria-label={`Adicionar ${model.name}`} disabled={!availability.purchasable||m.remainingNr<(availability.priceNr??0)||qty>=999} onClick={()=>setQty(model.id,qty+1)}><Plus size={14}/></Button>
+    </div>
+   </div>;
+  })}</div>
+  <div className="mt-4 flex items-center justify-between">
+   <Button variant="outline" disabled={safePage===0} onClick={()=>setPage(safePage-1)}>Anterior</Button>
+   <span className="text-xs text-muted-foreground">{safePage+1} / {pages}</span>
+   <Button variant="outline" disabled={safePage>=pages-1} onClick={()=>setPage(safePage+1)}>Próxima</Button>
+  </div>
+  {s.inventory.length>0&&<div className="mt-6 border-y border-border py-4"><h3 className="mb-3 text-sm text-primary">Escolhidos</h3><ul className="space-y-2 text-sm text-muted-foreground">{s.inventory.map(row=><li key={row.id}>{row.quantity} × {findModel(row.id)?.name??equipment.find(e=>e.id===row.id)?.name??row.id}</li>)}</ul></div>}
+  <details className="mt-6" open><summary className="cursor-pointer text-primary">Conjunto básico gratuito (Mundano)</summary><ul className="mt-3 space-y-2 text-sm text-muted-foreground">{basicKit.map(item=><li key={item}>{item}</li>)}</ul></details>
+ </>;
+}
 export function CreationStep({sheet:s,update}:{sheet:Sheet;update:(s:Sheet)=>void}){
  const race=getRace(s),heritage=getHeritage(s),ego=isEgo(s);
  const id=(key:keyof Sheet['identity'],v:string)=>update({...s,identity:{...s.identity,[key]:v}});
@@ -23,6 +85,6 @@ export function CreationStep({sheet:s,update}:{sheet:Sheet;update:(s:Sheet)=>voi
  if(s.step===5)return <><p className="mb-5 font-mono text-sm text-term-warn">{s.skills.length} / {skillCount(s)} perícias treinadas</p><div className="grid gap-3 sm:grid-cols-2">{skills.map(([name,a])=><label key={name} className="flex items-center gap-3 border-b border-border py-3 text-sm"><Checkbox aria-label={name} checked={s.skills.includes(name)} disabled={!s.skills.includes(name)&&s.skills.length>=skillCount(s)} onCheckedChange={()=>update({...s,skills:toggle(s.skills,name)})}/><span className="flex-1">{name}</span><span className="font-mono text-xs text-primary">{ego?'—':a}</span></label>)}</div></>;
  if(s.step===6)return <><p className="mb-5 font-mono text-sm text-term-warn">{s.proficiencies.length} / 3 proficiências gratuitas</p><div className="grid gap-3 sm:grid-cols-2">{proficiencies.map(name=><label key={name} className="flex items-center gap-3 border-b border-border py-3 text-sm"><Checkbox aria-label={name} checked={s.proficiencies.includes(name)} disabled={!s.proficiencies.includes(name)&&s.proficiencies.length>=3} onCheckedChange={()=>update({...s,proficiencies:toggle(s.proficiencies,name)})}/>{name}</label>)}</div></>;
  if(s.step===7)return <><div className="mb-6 flex items-center gap-2 text-term-warn"><Sparkles size={16}/>Conceito narrativo · sem benefício mecânico · PA 0 / PT 0</div><div className="grid gap-5 sm:grid-cols-2">{([['name','Nome do Poder Base'],['concept','Conceito'],['origin','Origem do poder'],['appearance','Aparência da manifestação'],['purpose','Finalidade'],['limits','Limitações narrativas'],['identity','Relação com a identidade']] as const).map(([key,label])=><Field key={key} label={label} value={s.power[key]} onChange={v=>update({...s,power:{...s.power,[key]:v}})} multiline={key!=='name'}/>)}</div></>;
- if(s.step===8){const m=money(s);return <><div className="mb-6 grid grid-cols-3 gap-3 border-y border-border py-4 text-center text-xs text-muted-foreground"><div>Orçamento<p className="mt-2 font-mono text-lg text-primary">30 Sóis</p></div><div>Restante<p className={`mt-2 font-mono text-lg ${m.remaining<0?'text-destructive':'text-primary'}`}>{m.remaining} Sóis</p></div><div>Dinheiro<p className="mt-2 font-mono text-lg text-term-warn">{m.cash} Sóis</p></div></div><Choose label="Conjunto opcional" value="" options={equipmentKits.map(k=>k.name)} onChange={v=>{const items=equipmentKits.find(k=>k.name===v)?.items??[];update({...s,inventory:[...new Set(items)].map(id=>({id,quantity:items.filter(x=>x===id).length}))});}}/><p className="my-4 text-xs text-term-warn">Cap. 9.18: preços de armas reconstruídos são provisórios. O conjunto Especialista Karma soma 35 Sóis nos itens do livro, acima do total impresso de 30.</p><div className="space-y-1">{equipment.map(e=>{const qty=s.inventory.find(r=>r.id===e.id)?.quantity??0;const setQty=(q:number)=>update({...s,inventory:[...s.inventory.filter(r=>r.id!==e.id),...(q>0?[{id:e.id,quantity:q}]:[])]});return <div key={e.id} className="flex items-center justify-between gap-3 border-b border-border py-3"><div className="min-w-0"><p className="text-sm">{e.name}</p><p className="text-xs text-muted-foreground">{e.quality} · {e.price} Sóis</p></div><div className="flex shrink-0 items-center gap-2"><Button size="icon" variant="ghost" aria-label={`Remover ${e.name}`} disabled={qty===0} onClick={()=>setQty(qty-1)}><Minus size={14}/></Button><span className="w-5 text-center font-mono text-sm">{qty}</span><Button size="icon" variant="ghost" aria-label={`Adicionar ${e.name}`} disabled={m.remaining<e.price||qty>=99} onClick={()=>setQty(qty+1)}><Plus size={14}/></Button></div></div>;})}</div><details className="mt-6" open><summary className="cursor-pointer text-primary">Conjunto básico gratuito</summary><ul className="mt-3 space-y-2 text-sm text-muted-foreground">{basicKit.map(item=><li key={item}>{item}</li>)}</ul></details></>;}
- const errors=validateSheet(s);return <><div className="mb-6 flex items-center gap-4"><CharacterPortrait sheet={s}/><div><h2 className="break-words text-3xl">{s.identity.name||'Personagem sem nome'}</h2><p className="text-sm text-primary">{race?.name??'Raça não escolhida'} · {heritage?.name??'Herança não escolhida'}</p></div></div><AttributeSummary sheet={s}/><ResourcesSummary sheet={s}/><DerivedSummary sheet={s}/><dl className="my-6 grid gap-5 text-sm sm:grid-cols-2">{[['Classe pretendida',s.intendedClass||'Não definida'],['Manifestação','Não manifestada'],['Poder Base',s.power.name||'Não definido'],['PA / PT iniciais','0 / 0'],['Perícias',s.skills.join(', ')||'Não escolhidas'],['Proficiências',s.proficiencies.join(', ')||'Não escolhidas'],['Dinheiro',`${money(s).cash} Sóis`],['Equipamentos',s.inventory.map(r=>`${r.quantity} × ${equipment.find(e=>e.id===r.id)?.name}`).join(', ')||'Apenas conjunto básico']].map(([label,value])=><div key={label}><dt className="mb-1 text-muted-foreground">{label}</dt><dd>{value}</dd></div>)}</dl><RacialText sheet={s}/>{errors.length?<div role="alert" className="mt-7 border-l-2 border-destructive pl-4 text-sm text-destructive"><h3 className="mb-3 font-semibold">Escolhas pendentes</h3><ul className="space-y-2">{errors.map(e=><li key={e}>{e}</li>)}</ul></div>:<p className="mt-7 flex items-center gap-2 text-term-ok"><Check size={18}/>Personagem pronto para finalizar.</p>}</>;
+ if(s.step===8)return <CreationShop sheet={s} update={update}/>;
+ const errors=validateSheet(s);return <><div className="mb-6 flex items-center gap-4"><CharacterPortrait sheet={s}/><div><h2 className="break-words text-3xl">{s.identity.name||'Personagem sem nome'}</h2><p className="text-sm text-primary">{race?.name??'Raça não escolhida'} · {heritage?.name??'Herança não escolhida'}</p></div></div><AttributeSummary sheet={s}/><ResourcesSummary sheet={s}/><DerivedSummary sheet={s}/><dl className="my-6 grid gap-5 text-sm sm:grid-cols-2">{[['Classe pretendida',s.intendedClass||'Não definida'],['Manifestação','Não manifestada'],['Poder Base',s.power.name||'Não definido'],['PA / PT iniciais','0 / 0'],['Perícias',s.skills.join(', ')||'Não escolhidas'],['Proficiências',s.proficiencies.join(', ')||'Não escolhidas'],['Dinheiro',formatTotalNr(money(s).cashNr)],['Equipamentos',s.inventory.map(r=>`${r.quantity} × ${findModel(r.id)?.name??equipment.find(e=>e.id===r.id)?.name}`).join(', ')||'Apenas conjunto básico']].map(([label,value])=><div key={label}><dt className="mb-1 text-muted-foreground">{label}</dt><dd>{value}</dd></div>)}</dl><RacialText sheet={s}/>{errors.length?<div role="alert" className="mt-7 border-l-2 border-destructive pl-4 text-sm text-destructive"><h3 className="mb-3 font-semibold">Escolhas pendentes</h3><ul className="space-y-2">{errors.map(e=><li key={e}>{e}</li>)}</ul></div>:<p className="mt-7 flex items-center gap-2 text-term-ok"><Check size={18}/>Personagem pronto para finalizar.</p>}</>;
 }

@@ -4,6 +4,7 @@ import weaponProfiles from './weapon-profiles.json';
 import { equipment, mutationOptions } from './equipment';
 import { progressionSchema } from './progression-model';
 import { bonusSchema } from './combat-model';
+import { findModel, creationAvailability, modelProfile } from './item-catalog';
 export const races = catalog.races;
 export const classes = catalog.classes;
 export { weaponProfiles };
@@ -23,7 +24,14 @@ export const sheetSchema = z.object({
  points:pointsSchema, mutation:text, mutationOrigin:text, intendedClass:z.string().max(120),specialization:z.string().max(120),classIdentity:text,
  skills:z.array(z.string().max(120)).max(6),proficiencies:z.array(z.string().max(120)).max(3),
  power:z.object({name:text,concept:text,origin:text,appearance:text,purpose:text,limits:text,identity:text}),
- inventory:z.array(z.object({id:z.string().max(100),quantity:z.number().int().min(1).max(99)})).max(100),
+ inventory:z.array(z.object({id:z.string().max(120),quantity:z.number().int().min(1).max(999)})).max(300),
+ // Ajuste permanente de atributo feito pelo ADM (sem gastar PA/PT): soma ao
+ // permanente além de pontos+racial+progressão. Só o backend grava (server
+ // function de ADM); salvar a ficha comum preserva o valor anterior.
+ adminAttributes:z.object({FOR:z.number().int().min(-20).max(20).default(0),AGI:z.number().int().min(-20).max(20).default(0),VIG:z.number().int().min(-20).max(20).default(0),INT:z.number().int().min(-20).max(20).default(0),ESP:z.number().int().min(-20).max(20).default(0),COR:z.number().int().min(-20).max(20).default(0)}).optional(),
+ // Dinheiro inicial da criação em NR, recalculado pelo servidor ao finalizar
+ // e lido pelo trigger da carteira (migração 0011). Não é saldo editável.
+ initialCashNr:z.number().int().min(0).max(1000000).optional(),
  ego:z.object({weaponForm:text,humanForm:text,bearer:text,intrinsicPower:text,profile:z.string().max(120).default('')}),
  resources:z.object({pv:z.number().int().nonnegative(),pe:z.number().int().nonnegative(),pk:z.number().int().nonnegative()}).nullable(),
  step:z.number().int().min(0).max(9),
@@ -40,7 +48,7 @@ export const isEgo = (s:Sheet) => s.race==='13';
 export const skillCount = (s:Sheet) => s.race==='0'?6:5;
 export const pointTotal = (s:Sheet) => attributes.reduce((n,a)=>n+s.points[a],0);
 export function racialBonus(s:Sheet,a:Attribute) {const race=getRace(s);return (race?.choice?s.racialChoices:race?.bonuses)?.includes(a)?1:0;}
-export function permanent(s:Sheet,a:Attribute) {return isEgo(s)?0:s.points[a]+racialBonus(s,a)+(s.progression?.attributes[a]??0);}
+export function permanent(s:Sheet,a:Attribute) {return isEgo(s)?0:s.points[a]+racialBonus(s,a)+(s.progression?.attributes[a]??0)+(s.adminAttributes?.[a]??0);}
 export function resourceTotals(s:Sheet){
  const vig=permanent(s,'VIG'),esp=permanent(s,'ESP'),agi=permanent(s,'AGI'),forc=permanent(s,'FOR');
  const racialPV=s.race==='4'||s.race==='5'?5:0;
@@ -50,8 +58,19 @@ export function resourceTotals(s:Sheet){
   const stage=s.progression?.egoStage??'';const egoBonus=/III|Desperto/.test(stage)?{pv:50,dur:70,rde:3}:/II|Pré-Liberação/.test(stage)?{pv:25,dur:40,rde:2}:{pv:10,dur:20,rde:1};
   return {pv:Math.max(0,(isEgo(s)?profile?profile.pv+egoBonus.pv:0:30+5*vig+racialPV)+bonus('pv')),pe:isEgo(s)?0:Math.max(0,Math.floor(9+1.5*vig)+bonus('pe')),pk:Math.max(0,(isEgo(s)?5:5*esp+racialPK)+bonus('pk')),ca:(isEgo(s)?10:10+agi)+bonus('ca'),movement:isEgo(s)?null:Math.max(0,5+agi/2+bonus('movement')),load:isEgo(s)?null:20+5*forc,initiative:isEgo(s)?null:agi,racialPV,racialPK,dur:isEgo(s)&&profile?profile.dur+egoBonus.dur:null,rde:isEgo(s)&&profile?profile.rde+egoBonus.rde:null,rdPhysical:bonus('rdPhysical'),rdEnergy:bonus('rdEnergy')};
 }
-export function equipmentCost(s:Sheet) {return Math.round(s.inventory.reduce((sum,row)=>sum+(equipment.find(e=>e.id===row.id)?.price??0)*row.quantity,0)*100)/100;}
-export function money(s:Sheet) {const spent=equipmentCost(s);return {spent,remaining:30-spent,cash:5+Math.min(10,Math.max(0,30-spent))};}
+// Custo da criação em NR inteiro: modelos do catálogo pagam o preço MUNDANO
+// (compra de criação sempre Mundana); linhas legadas da lista antiga de 36
+// itens mantêm o preço histórico, sem conversão retroativa de fichas prontas.
+export function creationRowPriceNr(id:string):number|null{
+ const legacy=equipment.find(e=>e.id===id);
+ if(legacy)return Math.round(legacy.price*100);
+ const model=findModel(id);
+ if(!model)return null;
+ return creationAvailability(model).priceNr;
+}
+export function equipmentCostNr(s:Sheet) {return s.inventory.reduce((sum,row)=>sum+(creationRowPriceNr(row.id)??0)*row.quantity,0);}
+export function equipmentCost(s:Sheet) {return equipmentCostNr(s)/100;}
+export function money(s:Sheet) {const spentNr=equipmentCostNr(s);const remainingNr=3000-spentNr;const cashNr=500+Math.min(1000,Math.max(0,remainingNr));return {spent:spentNr/100,remaining:remainingNr/100,cash:cashNr/100,spentNr,remainingNr,cashNr};}
 export function validateSheet(s:Sheet):string[]{
  const errors:string[]=[]; const race=getRace(s);
  if(!s.identity.name.trim())errors.push('Informe o nome do personagem.');
@@ -68,8 +87,18 @@ export function validateSheet(s:Sheet):string[]{
  if(s.intendedClass&&!classes.some(c=>c.name===s.intendedClass))errors.push('Escolha uma classe oficial.');
  if(s.intendedClass==='Arma de Ego'&&!isEgo(s))errors.push('A classe Arma de Ego é exclusiva dessa raça.');
  if(s.specialization&&!classes.find(c=>c.name===s.intendedClass)?.specializations.includes(s.specialization))errors.push('A especialização precisa pertencer à classe pretendida.');
- if(s.inventory.some(row=>!equipment.some(e=>e.id===row.id)))errors.push('Há equipamento fora do catálogo.');
- if(equipmentCost(s)>30)errors.push('O equipamento supera o orçamento de 30 Sóis.');
+ for(const row of s.inventory){
+  if(equipment.some(e=>e.id===row.id))continue;
+  const model=findModel(row.id);
+  if(!model){errors.push('Há equipamento fora do catálogo.');continue;}
+  const availability=creationAvailability(model);
+  if(!availability.purchasable)errors.push(`${model.name}: ${availability.reason}`);
+  else if(['Armaduras','Escudos'].includes(model.category)&&!isEgo(s)){
+   const required=modelProfile(model,'Mundana').strength;
+   if(required>permanent(s,'FOR'))errors.push(`${model.name} exige FOR ${required}.`);
+  }
+ }
+ if(equipmentCostNr(s)>3000)errors.push('O equipamento supera o orçamento de 30 Sóis.');
  if(s.inventory.some(r=>r.id==='full')&&!isEgo(s)&&permanent(s,'FOR')<4)errors.push('A Armadura Completa exige FOR 4.');
  if(isEgo(s)&&(!s.ego.weaponForm.trim()||!s.ego.humanForm.trim()||!s.ego.intrinsicPower.trim()))errors.push('Defina as duas formas e o Poder Intrínseco da Arma de Ego.');
  if(isEgo(s)&&!weaponProfiles.some(p=>p.name===s.ego.profile))errors.push('Escolha o perfil original da Arma de Ego.');

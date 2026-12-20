@@ -3,11 +3,28 @@ import { profileSchema,type ItemProfile,type Item, type Bonus,qualities } from '
 export { catalog };
 export const itemModels=catalog.models;
 export type Model=typeof itemModels[number];
+// Materiais (9.4) também são itens compráveis/registráveis: entram nas listas
+// como modelos da categoria Materiais, sem inflar a contagem dos 494 modelos
+// de equipamento. A instância nasce como componente utilizável em
+// fabricação/reparação/aprimoramento; qualidade e material seguem separados
+// (o material comprado vai no campo material da instância).
+export const materialModels:Model[]=catalog.materials.map(m=>({
+ id:m.id,
+ name:m.name,
+ category:'Materiais',
+ section:m.section,
+ group:`Material ${m.tier}`,
+ original:m.original,
+ quality:'Mundana',
+ priceText:(m.original as Record<string,string>)['Preço por UM']??(m.original as Record<string,string>)['Preço de referência']??'',
+ legacyId:m.legacyId,
+}) as unknown as Model);
+export const allCatalogModels:Model[]=[...itemModels,...materialModels];
 // Fase 4: IDs estáveis do livro (seção+categoria+nome). IDs antigos do bundle
 // continuam legíveis via legacyId/idMap (snapshots e instâncias pré-0008).
 export const legacyIdMap:Record<string,string>=catalog.idMap;
 export function resolveModelId(id:string):string{return legacyIdMap[id]??id;}
-export function findModel(id:string):Model|undefined{const stable=resolveModelId(id);return itemModels.find(m=>m.id===stable||m.legacyId===id);}
+export function findModel(id:string):Model|undefined{const stable=resolveModelId(id);return allCatalogModels.find(m=>m.id===stable||m.legacyId===id);}
 // 54 propriedades de equipamento (9.3 + 9.8.8) separadas das 10 de
 // fortalecimento (9.9): categorias distintas, sem duplicar contagem.
 export const equipmentProperties=catalog.properties;
@@ -92,7 +109,7 @@ export function validateChosenProperties(model:Model,quality:Item['quality'],cho
  }
  if(new Set(chosen).size!==chosen.length)throw new Error('Propriedade escolhida duplicada.');
 }
-export function price(text:string):number|null {if(!text.trim())return null;let total=0,found=false;for(const m of text.matchAll(/(\d+(?:[.,]\d+)?)\s*(LU|SL|LI|NR)?/g)){const n=Number(m[1]?.replace(',','.'));total+=n*(m[2]==='LU'?100:m[2]==='LI'?.1:m[2]==='NR'?.01:1);found=true;}return found?Math.round(total*100)/100:null;}
+export function price(text:string):number|null {if(!text.trim())return null;if(/\d\s*[–—-]\s*\d/.test(text))return null;let total=0,found=false;for(const m of text.matchAll(/(\d+(?:[.,]\d+)?)\s*(LU|SL|LI|NR)?/g)){const n=Number(m[1]?.replace(',','.'));total+=n*(m[2]==='LU'?100:m[2]==='LI'?.1:m[2]==='NR'?.01:1);found=true;}return found?Math.round(total*100)/100:null;}
 const numeric=(text:string)=>Number(text.replace('−','-').replace(',','.').replace(/[^\d.\-]/g,''))||0;
 const values=(text:string)=>text.split('/').map(numeric);
 const naturalNames=[...naturalPropertyNames,'FOR'];
@@ -152,7 +169,7 @@ export function modelProfile(model:Model,quality:Item['quality']=model.quality a
   else materialManual=true; // Etherium (escolha), Cristal, Vitalium e lendários: análise própria/manual.
  }
  const recover:Record<string,string>='recover' in model?model.recover as Record<string,string>:{};if(model.group==='Combinada'||o['Combinada']){for(const m of (o['Recuperação']??'').matchAll(/(\d+d\d+|\d+)\s*(PV|PE|PK)/g)){const key=m[2]?.toLowerCase();if(key&&m[1])recover[key]=m[1];}}
- const p=profileSchema.parse({name:model.name,category,section:model.section,description:desc,damage:quality==='Mundana'?lowerDice(damage):damage,damageType:damageText.match(/d\d+\s+([CPI/]+)/)?.[1]??'',critical:crit?.[1]?Number(crit[1]):20,multiplier:crit?.[2]?Number(crit[2]):2,range:numeric(o['Alc. m']??''),pv:Math.max(hp>0?5:0,hp),dur:Math.max(du>0?5:0,du),rde:Math.max(0,rd),ca:Math.max(0,ca-(quality==='Mundana'?1:0)),rdPhysical:Math.max(0,rdPhysical-(quality==='Mundana'?1:0)),rdEnergy:Math.max(0,rdEnergy-(quality==='Mundana'?1:0)),movement,strength:strength||numeric(propText.match(/FOR (\d+)/)?.[1]??'')||(propText.includes('Pesada')?(/Machado duplo|Martelo Grande/.test(model.name)?4:3):0),proficiency,properties,natural,slot,recover,thrownRange:Number(propText.match(/Arremessável (\d+) m/)?.[1]??(category==='Armas à distância'&&propText.includes('Arremessável')?numeric(o['Alc. m']??''):0)),versatileDamage:(()=>{const v=propText.match(/Versátil ((?:\d+)?d\d+)/)?.[1]??'';return quality==='Mundana'&&v?lowerDice(v):v;})(),bonuses:[...effectBonuses(o['Efeito']??'',model.name),...materialBonuses],chosenProperties:[...chosenProperties],materialEffect,materialManual,compositionEffects,price:price(model.priceText.includes('/')?(quality==='Mundana'?model.priceText.split('/')[0]??'':model.priceText.split('/')[1]??''):model.priceText),provisional:model.section==='9.5'});
+ const p=profileSchema.parse({name:model.name,category:category==='Materiais'?'Componentes':category,section:model.section,description:desc,damage:quality==='Mundana'?lowerDice(damage):damage,damageType:damageText.match(/d\d+\s+([CPI/]+)/)?.[1]??'',critical:crit?.[1]?Number(crit[1]):20,multiplier:crit?.[2]?Number(crit[2]):2,range:numeric(o['Alc. m']??''),pv:Math.max(hp>0?5:0,hp),dur:Math.max(du>0?5:0,du),rde:Math.max(0,rd),ca:Math.max(0,ca-(quality==='Mundana'?1:0)),rdPhysical:Math.max(0,rdPhysical-(quality==='Mundana'?1:0)),rdEnergy:Math.max(0,rdEnergy-(quality==='Mundana'?1:0)),movement,strength:strength||numeric(propText.match(/FOR (\d+)/)?.[1]??'')||(propText.includes('Pesada')?(/Machado duplo|Martelo Grande/.test(model.name)?4:3):0),proficiency,properties,natural,slot,recover,thrownRange:Number(propText.match(/Arremessável (\d+) m/)?.[1]??(category==='Armas à distância'&&propText.includes('Arremessável')?numeric(o['Alc. m']??''):0)),versatileDamage:(()=>{const v=propText.match(/Versátil ((?:\d+)?d\d+)/)?.[1]??'';return quality==='Mundana'&&v?lowerDice(v):v;})(),bonuses:[...effectBonuses(o['Efeito']??'',model.name),...materialBonuses],chosenProperties:[...chosenProperties],materialEffect,materialManual,compositionEffects,price:price(model.priceText.includes('/')?(quality==='Mundana'?model.priceText.split('/')[0]??'':model.priceText.split('/')[1]??''):model.priceText),provisional:model.section==='9.5'});
  for(const property of inferredProperties(o['Efeito']??''))if(!p.properties.includes(property))p.properties.push(property);
  if(category==='Armas à distância'&&proficiency!=='Arremesso'){p.ammunition=/Grande arco/.test(model.name)?'Flechas grandes':/Arco/i.test(model.name)?'Flechas':/Besta repetidora/.test(model.name)?'Virotes de repetição':/Besta pesada/.test(model.name)?'Virotes pesados':/Besta/.test(model.name)?'Virotes':/Funda/.test(model.name)?'Pedras':/Estilingue/.test(model.name)?'Esferas metálicas':/Zarabatana/.test(model.name)?'Dardos de zarabatana':'Projéteis mecânicos';p.capacity=Number(propText.match(/Repetidora \((\d+)\)/)?.[1]??(propText.includes('Recarga')?1:0));}
  if(category==='Escudos'){p.damage=quality==='Mundana'?'1d4':/Bastião/.test(model.name)?'1d10':/Torre|Pavês|Guardião|Espinhoso/.test(model.name)?'1d8':/Duelo|Reforçado|Heráldico|Cavalaria/.test(model.name)?'1d6':'1d4';if(quality==='Mundana')p.damage=lowerDice(/Bastião/.test(model.name)?'1d10':/Torre|Pavês|Guardião|Espinhoso/.test(model.name)?'1d8':/Duelo|Reforçado|Heráldico|Cavalaria/.test(model.name)?'1d6':'1d4');p.range=1;}
@@ -166,3 +183,28 @@ export function modelProfile(model:Model,quality:Item['quality']=model.quality a
 export function createItem(model:Model,quality:Item['quality'],material='',id=crypto.randomUUID(),chosenProperties:string[]=[]):Item{if(!qualities.includes(quality))throw new Error('Qualidade inválida.');const profile=modelProfile(model,quality,material,chosenProperties);return {id,model_id:model.id,quality,material,quantity:1,profile,pv:profile.pv,dur:profile.dur,slot:'',bound:false,thrown:false,occupied:false,loaded:0,notes:''};}
 export const legacyNames:Record<string,string>={sword:'Espada Longa',mail:'Cota de Malha (M)',buckler:'Broquel (L)',heraldic:'Heráldico (M)',full:'Armadura Completa (P)',spear:'Lança',katana:'Katana',leather:'Couro (L)',silent:'Botas Silenciosas',bow:'Arco longo',dagger:'Adaga',arrows:'Flechas',quiver:'Aljava',scope:'Luneta',martial:'Vestimenta Marcial (L)',bracelets:'Braceletes de Treinamento',climb:'Botas de Escalada',life:'Poção Vida Comum','life-small':'Poção Vida Menor',stamina:'Poção Estamina Comum','stamina-small':'Poção Estamina Menor',karma:'Poção Karma Comum',engineering:'Engenharia',smith:'Ferraria',cooking:'Culinária','first-aid':'Kit de primeiros socorros (Ferro)','scroll-heal':'Cura Espiritual','scroll-projectile':'Projétil de Karma','scroll-light':'Luz Espiritual',investigation:'Investigação',thieves:'Ladinagem',glass:'Lupa',smoke:'Esfera de Fumaça'};
 export function itemState(item:Item){return item.profile.pv>0&&item.pv===0?'Destruído':item.pv<item.profile.pv||item.profile.dur>0&&item.dur===0?'Danificado':item.dur<item.profile.dur?'Desgastado':'Íntegro';}
+// Compra na criação (decisão do Emanuel sobre 9.18): a lista mostra TODOS os
+// modelos do catálogo + materiais, mas toda compra nasce MUNDANA, com preço
+// Mundano e penalidades de categoria do perfil Mundano. Modelos cuja
+// qualidade oficial é Mágica/Aura não viram compra Mundana genérica (efeito
+// sobrenatural não existe em Mundana, 9.1): ficam listados e sinalizados
+// para autorização/cadastro do mestre. Sem preço no livro, idem.
+export type CreationAvailability={purchasable:boolean;reason:string;priceSl:number|null;priceNr:number|null};
+export function creationAvailability(model:Model):CreationAvailability{
+ if(model.category==='Aura')return {purchasable:false,reason:'Arma de Aura é entidade consciente: vínculo narrativo pelo mestre (9.10), não compra.',priceSl:null,priceNr:null};
+ if(model.quality==='Mágica')return {purchasable:false,reason:'Qualidade oficial Mágica: fora da compra Mundana da criação; aquisição com autorização do mestre.',priceSl:null,priceNr:null};
+ if(model.category==='Equipamentos gerais'&&model.quality==='Ferro')return {purchasable:false,reason:'Variante Ferro de ferramenta/instrumento (9.13): na criação compre a variante Mundana do mesmo item.',priceSl:null,priceNr:null};
+ let profile:ItemProfile;
+ try{profile=modelProfile(model,'Mundana');}catch(e){return {purchasable:false,reason:e instanceof Error?e.message:'Perfil Mundano indisponível.',priceSl:null,priceNr:null};}
+ if(profile.price===null)return {purchasable:false,reason:'Sem preço fechado no livro: valor definido pelo mestre.',priceSl:null,priceNr:null};
+ return {purchasable:true,reason:'',priceSl:profile.price,priceNr:Math.round(profile.price*100)};
+}
+export const creationCatalog:Model[]=allCatalogModels;
+
+// Munição convencional é vendida em pacote (9.6): preço é do pacote e a
+// instância nasce com a quantidade real de unidades.
+export function packQuantity(model:Model):number{
+ const raw=(model.original as Record<string,string>)['Quantidade'];
+ const parsed=raw?Number.parseInt(raw,10):NaN;
+ return Number.isFinite(parsed)&&parsed>0?parsed:1;
+}

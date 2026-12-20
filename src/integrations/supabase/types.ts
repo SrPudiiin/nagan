@@ -323,6 +323,94 @@ export type Database = {
           },
         ]
       }
+      player_wallet: {
+        Row: {
+          initial_granted_at: string | null
+          initial_nr: number | null
+          initial_state: string
+          li: number
+          lu: number
+          nr: number
+          received_nr: number
+          sheet_id: string
+          sl: number
+          spent_nr: number
+          updated_at: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          initial_granted_at?: string | null
+          initial_nr?: number | null
+          initial_state?: string
+          li?: number
+          lu?: number
+          nr?: number
+          received_nr?: number
+          sheet_id: string
+          sl?: number
+          spent_nr?: number
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          initial_granted_at?: string | null
+          initial_nr?: number | null
+          initial_state?: string
+          li?: number
+          lu?: number
+          nr?: number
+          received_nr?: number
+          sheet_id?: string
+          sl?: number
+          spent_nr?: number
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_wallet_sheet_id_fkey"
+            columns: ["sheet_id"]
+            isOneToOne: true
+            referencedRelation: "player_character_sheets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      player_admin_audit: {
+        Row: {
+          action: string
+          actor_id: string
+          created_at: string
+          details: Json
+          id: string
+          reason: string
+          sheet_id: string
+          sheet_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id: string
+          created_at?: string
+          details?: Json
+          id?: string
+          reason?: string
+          sheet_id: string
+          sheet_name?: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          created_at?: string
+          details?: Json
+          id?: string
+          reason?: string
+          sheet_id?: string
+          sheet_name?: string
+        }
+        Relationships: []
+      }
       player_progression: {
         Row: {
           allow_manual: boolean
@@ -1053,8 +1141,49 @@ export type Database = {
           _request_id: string
           _resources: Json
           _sheet: Json
+          _money_delta_nr?: number
           _sheet_id: string
           _version: number
+          _wallet?: Json
+        }
+        Returns: undefined
+      }
+      admin_adjust_points: {
+        Args: {
+          _actor: string
+          _details?: Json
+          _pa_delta: number
+          _pt_delta: number
+          _reason: string
+          _request_id: string
+          _resources: Json
+          _sheet: Json
+          _sheet_id: string
+          _sheet_version: number
+          _state: Json
+          _version: number
+        }
+        Returns: undefined
+      }
+      admin_delete_sheet: {
+        Args: {
+          _actor: string
+          _confirm_name: string
+          _reason: string
+          _sheet_id: string
+        }
+        Returns: undefined
+      }
+      admin_set_attributes: {
+        Args: {
+          _actor: string
+          _after: Json
+          _before: Json
+          _reason: string
+          _resources: Json
+          _sheet: Json
+          _sheet_id: string
+          _sheet_version: number
         }
         Returns: undefined
       }

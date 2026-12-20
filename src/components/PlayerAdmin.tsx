@@ -15,8 +15,9 @@ import { EmptyRecords } from './PlayerRecords';
 import { PlayerParty } from './PlayerParty';
 import { RankingManager } from './RankingManager';
 import { ProgressionApprovals } from './nagan/ProgressionApprovals';
+import { AdminSheets } from './nagan/AdminSheets';
 
-const categories=[['character','Jogadores'],['creature','Bestiário'],['mission','Missões'],['floor','Tower'],['party','Parties'],['ranking','Ranking'],['progression','Progressão']] as const;
+const categories=[['character','Jogadores'],['creature','Bestiário'],['mission','Missões'],['floor','Tower'],['party','Parties'],['ranking','Ranking'],['progression','Progressão'],['sheets','Fichas']] as const;
 type Kind='character'|'creature'|'mission'|'floor'|'party';
 type Draft = Omit<PlayerRecord,'id'|'created_at'> & {id?:string};
 function newDraft(kind:Kind):Draft{return {kind,name:'',description:'',visibility:'hidden',owner_id:null,hp_current:0,hp_max:0,mana_current:0,mana_max:0,karma:0,category:'',rewards:'',status:'available',floor_number:null,additional_info:'',manual_rank:null};}
@@ -41,6 +42,7 @@ export function PlayerAdmin({world}:{world:PlayerWorld}){
 </>;
   if(category==='ranking')return <>{navigation}<Suspense fallback={<p className="text-primary">Consultando Ranking...</p>}><RankingManager/></Suspense></>;
   if(category==='progression')return <>{navigation}<Suspense fallback={<p className="text-primary">Consultando solicitações...</p>}><ProgressionApprovals/></Suspense></>;
+  if(category==='sheets')return <>{navigation}<AdminSheets/></>;
   return <>{navigation}
     <div className="mb-5 flex items-center justify-between"><span className="font-mono text-xs text-muted-foreground">{rows.length} REGISTROS / INCLUINDO OCULTOS</span><Button onClick={()=>setDraft(newDraft(kind))}><Plus/> Novo registro</Button></div>
     {!rows.length?<EmptyRecords text="Nenhum registro cadastrado."/>:<div className="overflow-x-auto"><table className="system-table w-full text-left"><thead><tr><th>REGISTRO</th><th>VISIBILIDADE</th><th className="text-right">AÇÕES</th></tr></thead><tbody>{rows.map(row=><tr key={row.id}><td className="break-words">{row.name}</td><td>{<span className={row.visibility==='hidden'?'text-term-warn':'text-term-ok'}>{row.visibility==='hidden'?'OCULTO':'PÚBLICO'}</span>}</td><td><div className="flex justify-end gap-1"><Button title="Editar" aria-label={`Editar ${row.name}`} size="icon" variant="ghost" onClick={()=>setDraft(row)}><Pencil/></Button><Button title="Alterar visibilidade" aria-label={`Alterar visibilidade de ${row.name}`} size="icon" variant="ghost" disabled={busy} onClick={()=>void act(()=>save({data:{...row,kind:row.kind as Kind,status:row.status as 'available',visibility:row.visibility==='public'?'hidden':'public'}}),'Visibilidade atualizada.')} >{row.visibility==='public'?<Eye/>:<EyeOff/>}</Button><Button title="Excluir" aria-label={`Excluir ${row.name}`} size="icon" variant="ghost" className="text-destructive" onClick={()=>setDeleting(row)}><Trash2/></Button></div></td></tr>)}</tbody></table></div>}

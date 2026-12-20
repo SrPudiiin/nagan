@@ -52,6 +52,8 @@ export const savePlayerRecord = createServerFn({method:'POST'}).middleware([requ
 export const deletePlayerRecord = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(z.object({id:z.string().uuid()})).handler(async ({data,context}) => {
   const {data:admin} = await context.supabase.rpc('has_player_admin');
   if(!admin) throw new Error('Acesso negado.');
+  const {data:sheet} = await context.supabase.from('player_character_sheets').select('id').eq('record_id',data.id).maybeSingle();
+  if(sheet) throw new Error('Este registro tem ficha de personagem: exclua pela categoria Fichas da ADM, com confirmação forte e auditoria.');
   const {error} = await context.supabase.from('player_records').delete().eq('id',data.id);
   if(error) throw new Error('Não foi possível excluir.');
   return {ok:true};

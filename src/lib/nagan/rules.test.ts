@@ -18,7 +18,7 @@ describe('Nagan creation rules — editorial 0.19',()=>{
  it('calculates load = 20 + 5 FOR',()=>{expect(resourceTotals(ready()).load).toBe(30);});
  it('requires five trained skills except six for humans',()=>{const s=ready();expect(skillCount(s)).toBe(5);s.race='0';expect(skillCount(s)).toBe(6);});
  it('requires three free proficiencies',()=>{const s=ready();s.proficiencies.pop();expect(validateSheet(s)).toContain('Escolha três proficiências distintas.');});
- it('retains 5 initial Sols and converts at most 10 of 30 unused Sols',()=>{const s=ready();expect(money(s).cash).toBe(15);s.inventory=[{id:'sword',quantity:3}];expect(money(s)).toEqual({spent:24,remaining:6,cash:11});});
+ it('retains 5 initial Sols and converts at most 10 of 30 unused Sols',()=>{const s=ready();expect(money(s).cash).toBe(15);s.inventory=[{id:'sword',quantity:3}];expect(money(s)).toEqual({spent:24,remaining:6,cash:11,spentNr:2400,remainingNr:600,cashNr:1100});});
  it('rejects equipment above 30 Sols',()=>{const s=ready();s.inventory=[{id:'sword',quantity:4}];expect(validateSheet(s)).toContain('O equipamento supera o orçamento de 30 Sóis.');});
  it('does not restore current resources when maximum increases',()=>{const s=ready();s.resources={pv:10,pe:4,pk:3};s.points.VIG=4;expect(normalizeResources(s,false).resources).toEqual({pv:10,pe:4,pk:3});});
  it('Ego weapons have no conventional attributes or stamina',()=>{const s=emptySheet();s.race='13';expect(resourceTotals(s).pe).toBe(0);expect(resourceTotals(s).pk).toBe(5);expect(permanent(s,'VIG')).toBe(0);});
