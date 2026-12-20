@@ -174,19 +174,25 @@ describe("controles de combate (aba Combate)", () => {
       itemId: shield.id,
       target: 17,
       demolishing: false,
-      attackerCritical: false,
     });
   });
 
-  it("ataque crítico não pode ser aparado: botão desabilitado com explicação, sem resolução do mestre", () => {
-    setWorkspace();
-    render(<SheetCombatPanel />);
-    fireEvent.change(screen.getByLabelText("Resultado do ataque adversário"), {
-      target: { value: "24" },
+  it("Aparar só tem a opção Demolidor; ataque pendente crítico bloqueia sem marcação manual", () => {
+    setWorkspace({
+      state: {
+        pending: {
+          itemId: shield.id, roll: 20, dice: [20], bonus: 4, attribute: "FOR",
+          hit: true, critical: true, activation: "", ammunitionId: "", cost: 2,
+          ammunitionName: "", targetVigor: null, adjacentTarget: false, thrown: false,
+          versatile: false, damageFormula: "", followUp: "", targetStrength: null,
+          targetAgility: null, defenderAttribute: "FOR", extraPeCost: 0,
+        },
+      },
     });
-    fireEvent.click(screen.getByRole("checkbox", { name: "Ataque adversário foi crítico" }));
-    expect(screen.getAllByText(/Ataque crítico não pode ser aparado/).length).toBeGreaterThan(0);
-    expect(screen.queryByLabelText(/Resolução do mestre/)).not.toBeInTheDocument();
+    render(<SheetCombatPanel />);
+    expect(screen.getByRole("checkbox", { name: "Ataque adversário demolidor" })).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: /crítico/ })).not.toBeInTheDocument();
+    expect(screen.getByText("Ataque crítico não pode ser aparado.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Aparar · 1 Reação/ })).toBeDisabled();
     expect(act).not.toHaveBeenCalled();
   });

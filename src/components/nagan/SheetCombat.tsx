@@ -104,7 +104,6 @@ export function SheetCombatControls({
   const [parryItemId, setParryItemId] = useState("");
   const [parryTarget, setParryTarget] = useState("");
   const [parryDemolishing, setParryDemolishing] = useState(false);
-  const [attackerCritical, setAttackerCritical] = useState(false);
   const [damageAmount, setDamageAmount] = useState("");
   const [damageKind, setDamageKind] = useState<DamageKind>("physical");
   const [damageDemolishing, setDamageDemolishing] = useState(false);
@@ -155,7 +154,7 @@ export function SheetCombatControls({
     ...(parryTargetValue === null || Number.isNaN(parryTargetValue)
       ? ["Informe o resultado do ataque adversário."]
       : []),
-    ...(attackerCritical ? ["Ataque crítico não pode ser aparado."] : []),
+    ...(state.pending?.critical ? ["Ataque crítico não pode ser aparado."] : []),
   ];
 
   const damageValue = damageAmount === "" ? null : Number(damageAmount);
@@ -337,24 +336,7 @@ export function SheetCombatControls({
               />
               Ataque demolidor (Demolidora)
             </label>
-            <label className="flex items-center gap-2">
-              <Checkbox
-                aria-label="Ataque adversário foi crítico"
-                checked={attackerCritical}
-                onCheckedChange={(value) => setAttackerCritical(value === true)}
-              />
-              Ataque foi crítico
-            </label>
           </div>
-          {attackerCritical && (
-            <div className="mt-3 border border-term-warn/50 p-3">
-              <p className="text-xs leading-relaxed text-term-warn">
-                Ataque crítico não pode ser aparado — vale para qualquer crítico do ataque,
-                incluindo 20 natural e a margem de crítico da arma. Nenhuma Reação ou PE é
-                cobrado.
-              </p>
-            </div>
-          )}
           <p className={noteClass}>
             Custa 1 Reação + 3 PE. O teste é 1d20 + AGI ({permanent(sheet, "AGI")}) e precisa ser
             estritamente maior que o resultado do ataque; empate falha. Sucesso concede um
@@ -372,7 +354,6 @@ export function SheetCombatControls({
                   itemId: parryItem.id,
                   target: parryTargetValue,
                   demolishing: parryDemolishing,
-                  attackerCritical,
                 })
               }
             >

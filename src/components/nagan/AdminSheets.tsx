@@ -43,11 +43,15 @@ export function AdminSheets() {
   const [deleteReason, setDeleteReason] = useState('');
 
   const refresh = async () => {
-    await queryClient.invalidateQueries({ queryKey: ['admin-sheets'] });
-    await queryClient.invalidateQueries({ queryKey: ['player-world'] });
-    await queryClient.invalidateQueries({ queryKey: ['nagan-sheet'] });
-    await queryClient.invalidateQueries({ queryKey: ['sheet-combat'] });
-    await queryClient.invalidateQueries({ queryKey: ['progression'] });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['admin-sheets'] }),
+      queryClient.invalidateQueries({ queryKey: ['player-world'] }),
+      queryClient.invalidateQueries({ queryKey: ['nagan-sheet'] }),
+      queryClient.invalidateQueries({ queryKey: ['nagan-sheets'] }),
+      queryClient.invalidateQueries({ queryKey: ['sheet-combat'] }),
+      queryClient.invalidateQueries({ queryKey: ['progression'] }),
+      queryClient.invalidateQueries({ queryKey: ['ranking'] }),
+    ]);
   };
   const mutation = useMutation({
     mutationFn: async (run: () => Promise<unknown>) => run(),
@@ -81,7 +85,11 @@ export function AdminSheets() {
         Toda ação exige motivo e fica registrada na auditoria do ADM.
       </p>
       {query.data.auditUnavailable && (
-        <p className="mb-5 text-sm text-term-warn">Auditoria indisponível até a migração 0011 ser aplicada.</p>
+        <p className="mb-5 border border-term-warn/50 p-3 text-sm text-term-warn">
+          Migração 0011 ainda não aplicada neste banco: PT/PA, atributos e exclusão pelo ADM
+          vão falhar com erro explícito até ela ser aplicada no Lovable Cloud (banco de dados →
+          migrações/SQL do projeto). Nada é gravado antes disso.
+        </p>
       )}
       <Input aria-label="Buscar ficha" placeholder="Buscar por personagem ou jogador" value={search} onChange={(e) => setSearch(e.target.value)} />
       <p className="my-3 text-xs text-muted-foreground">{sheets.length} fichas</p>
@@ -133,6 +141,18 @@ export function AdminSheets() {
                   <label className="text-sm">PT (adicionar + / remover −)
                     <Input type="number" aria-label="Ajuste de PT" value={ptDelta} onChange={(e) => setPtDelta(Math.floor(Number(e.target.value) || 0))} />
                   </label>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {[1, 5].map((amount) => (
+                    <Button key={`pa-${amount}`} type="button" variant="outline" size="sm" disabled={selected.ego} onClick={() => setPaDelta(paDelta + amount)}>
+                      +{amount} PA
+                    </Button>
+                  ))}
+                  {[1, 5].map((amount) => (
+                    <Button key={`pt-${amount}`} type="button" variant="outline" size="sm" onClick={() => setPtDelta(ptDelta + amount)}>
+                      +{amount} PT
+                    </Button>
+                  ))}
                 </div>
                 {selected.ego && <p className="mt-2 text-xs text-term-warn">Arma de Ego não usa PA.</p>}
                 <p className="mt-3 font-mono text-sm text-primary">
@@ -212,7 +232,14 @@ export function AdminSheets() {
                   className="mt-3"
                   disabled={busy || confirmName !== selected.name || !deleteReason.trim()}
                   onClick={() => mutation.mutate(async () => {
-                    await deleteSheet({ data: { sheetId: selected.id, confirmName, reason: deleteReason } });
+                    const deletedId = selected.id;
+                    await deleteSheet({ data: { sheetId: deletedId, confirmName, reason: deleteReason } });
+                    // Some da lista na hora; o refresh confirma com o servidor.
+                    queryClient.setQueryData(['admin-sheets'], (current: typeof query.data | undefined) =>
+                      current
+                        ? { ...current, sheets: current.sheets.filter((sheet) => sheet.id !== deletedId) }
+                        : current,
+                    );
                     toast.success(`Ficha ${selected.name} excluída.`);
                     setSelected(null);
                   })}
