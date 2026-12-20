@@ -160,7 +160,7 @@ describe("controles de combate (aba Combate)", () => {
     expect(screen.getByText(/PE insuficiente: Defesa Total custa 4 PE/)).toBeInTheDocument();
   });
 
-  it("Aparar comum envia parry com resolução manual", () => {
+  it("Aparar comum envia parry sem crítico", () => {
     setWorkspace();
     render(<SheetCombatPanel />);
     fireEvent.change(screen.getByLabelText("Resultado do ataque adversário"), {
@@ -174,32 +174,21 @@ describe("controles de combate (aba Combate)", () => {
       itemId: shield.id,
       target: 17,
       demolishing: false,
-      attackerNatural20: false,
-      parryResolution: "manual",
+      attackerCritical: false,
     });
   });
 
-  it("Aparar contra 20 natural exige a resolução do mestre, sem padrão", () => {
+  it("ataque crítico não pode ser aparado: botão desabilitado com explicação, sem resolução do mestre", () => {
     setWorkspace();
     render(<SheetCombatPanel />);
     fireEvent.change(screen.getByLabelText("Resultado do ataque adversário"), {
       target: { value: "24" },
     });
-    fireEvent.click(screen.getByRole("checkbox", { name: "Ataque adversário foi 20 natural" }));
-    expect(screen.getByText(/Regra em revisão/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Ataque adversário foi crítico" }));
+    expect(screen.getAllByText(/Ataque crítico não pode ser aparado/).length).toBeGreaterThan(0);
+    expect(screen.queryByLabelText(/Resolução do mestre/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Aparar · 1 Reação/ })).toBeDisabled();
-    fireEvent.change(screen.getByLabelText("Resolução do mestre para Aparar contra 20 natural"), {
-      target: { value: "allow" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: /Aparar · 1 Reação/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Confirmar Aparar" }));
-    expect(act).toHaveBeenCalledWith(
-      expect.objectContaining({
-        kind: "parry",
-        attackerNatural20: true,
-        parryResolution: "allow",
-      }),
-    );
+    expect(act).not.toHaveBeenCalled();
   });
 
   it("receber dano envia damageKind e applyRD=false por padrão", () => {

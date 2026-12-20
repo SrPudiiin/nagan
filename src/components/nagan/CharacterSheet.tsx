@@ -12,6 +12,7 @@ import { CharacterRanking } from "./CharacterRanking";
 import { SheetWorkspace } from "./SheetWorkspace";
 import { SheetResources } from "./SheetResources";
 import { SheetSkills } from "./SheetSkills";
+import { SheetDice } from "./SheetDice";
 import { SheetInventory } from "./SheetInventory";
 import { SheetEntities } from "./SheetEntities";
 import {
@@ -137,6 +138,7 @@ export function CharacterSheet({ id }: { id: string }) {
             pericias: (
               <div>
                 <SheetSkills />
+                <SheetDice />
                 <section className="mt-8 border-t border-border pt-6">
                   <h2 className="mb-3 text-sm text-primary">PROFICIÊNCIAS</h2>
                   <p className="text-sm">

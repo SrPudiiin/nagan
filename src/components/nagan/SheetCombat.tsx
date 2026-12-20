@@ -15,7 +15,7 @@ export type CombatActionInput = ActionInput & {
   damageKind?: DamageKind;
   applyRD?: boolean;
   attackerNatural20?: boolean;
-  parryResolution?: "manual" | "allow" | "deny";
+  attackerCritical?: boolean;
   targetVigor?: number | null;
   adjacentTarget?: boolean;
 };
@@ -104,8 +104,7 @@ export function SheetCombatControls({
   const [parryItemId, setParryItemId] = useState("");
   const [parryTarget, setParryTarget] = useState("");
   const [parryDemolishing, setParryDemolishing] = useState(false);
-  const [attackerNatural20, setAttackerNatural20] = useState(false);
-  const [parryResolution, setParryResolution] = useState<"" | "allow" | "deny">("");
+  const [attackerCritical, setAttackerCritical] = useState(false);
   const [damageAmount, setDamageAmount] = useState("");
   const [damageKind, setDamageKind] = useState<DamageKind>("physical");
   const [damageDemolishing, setDamageDemolishing] = useState(false);
@@ -156,9 +155,7 @@ export function SheetCombatControls({
     ...(parryTargetValue === null || Number.isNaN(parryTargetValue)
       ? ["Informe o resultado do ataque adversário."]
       : []),
-    ...(attackerNatural20 && !parryResolution
-      ? ["Ataque com 20 natural: selecione a resolução do mestre antes de Aparar."]
-      : []),
+    ...(attackerCritical ? ["Ataque crítico não pode ser aparado."] : []),
   ];
 
   const damageValue = damageAmount === "" ? null : Number(damageAmount);
@@ -342,37 +339,20 @@ export function SheetCombatControls({
             </label>
             <label className="flex items-center gap-2">
               <Checkbox
-                aria-label="Ataque adversário foi 20 natural"
-                checked={attackerNatural20}
-                onCheckedChange={(value) => {
-                  setAttackerNatural20(value === true);
-                  if (value !== true) setParryResolution("");
-                }}
+                aria-label="Ataque adversário foi crítico"
+                checked={attackerCritical}
+                onCheckedChange={(value) => setAttackerCritical(value === true)}
               />
-              Ataque foi 20 natural
+              Ataque foi crítico
             </label>
           </div>
-          {attackerNatural20 && (
+          {attackerCritical && (
             <div className="mt-3 border border-term-warn/50 p-3">
               <p className="text-xs leading-relaxed text-term-warn">
-                Regra em revisão: a interação de Aparar com 20 natural ainda não está fechada.
-                Selecione a resolução do mestre — não há padrão automático.
+                Ataque crítico não pode ser aparado — vale para qualquer crítico do ataque,
+                incluindo 20 natural e a margem de crítico da arma. Nenhuma Reação ou PE é
+                cobrado.
               </p>
-              <label className="mt-2 block text-sm">
-                Resolução do mestre
-                <select
-                  className="system-select mt-2 w-full"
-                  aria-label="Resolução do mestre para Aparar contra 20 natural"
-                  value={parryResolution}
-                  onChange={(event) =>
-                    setParryResolution(event.target.value as "" | "allow" | "deny")
-                  }
-                >
-                  <option value="">Selecionar resolução do mestre</option>
-                  <option value="allow">Mestre permite Aparar</option>
-                  <option value="deny">Mestre não permite</option>
-                </select>
-              </label>
             </div>
           )}
           <p className={noteClass}>
@@ -392,20 +372,14 @@ export function SheetCombatControls({
                   itemId: parryItem.id,
                   target: parryTargetValue,
                   demolishing: parryDemolishing,
-                  attackerNatural20,
-                  parryResolution: attackerNatural20
-                    ? (parryResolution as "allow" | "deny")
-                    : "manual",
+                  attackerCritical,
                 })
               }
             >
               Aparar com <strong>{parryItem.profile.name}</strong> gastando 1 Reação + 3 PE? Seu
               1d20 + AGI precisa ser estritamente maior que {parryTargetValue}; empate falha.
               {parryDemolishing && " O ataque é demolidor."}
-              {attackerNatural20 &&
-                (parryResolution === "allow"
-                  ? " Resolução do mestre: permite Aparar."
-                  : " Resolução do mestre: não permite — o Aparar falha, mas 1 Reação + 3 PE são cobrados.")}
+
             </Confirmation>
           ) : (
             <Button

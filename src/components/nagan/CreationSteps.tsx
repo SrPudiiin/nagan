@@ -40,7 +40,7 @@ function CreationShop({sheet:s,update}:{sheet:Sheet;update:(s:Sheet)=>void}){
    <div>Restante<p className={`mt-2 font-mono text-lg ${m.remainingNr<0?'text-destructive':'text-primary'}`}>{formatTotalNr(m.remainingNr)}</p></div>
    <div>Dinheiro inicial<p className="mt-2 font-mono text-lg text-term-warn">{formatTotalNr(m.cashNr)}</p></div>
   </div>
-  <p className="mb-4 text-sm text-muted-foreground">Catálogo completo do livro: {creationCatalog.length} modelos listados ({purchasableCount} compráveis na criação). Toda compra nasce <span className="text-primary">Mundana</span>, com preço Mundano e penalidades de categoria aplicadas. Aura, itens de qualidade oficial Mágica e itens sem preço fechado ficam listados e sinalizados para o mestre, sem compra genérica.</p>
+  <p className="mb-4 text-sm text-muted-foreground">Catálogo completo do livro: {creationCatalog.length} modelos listados ({purchasableCount} compráveis na criação). Toda compra nasce <span className="text-primary">Mundana</span>, com preço Mundano e penalidades de categoria aplicadas. Aura e Ego não são catalogados (entidades do mestre); itens de qualidade oficial Mágica e sem preço fechado ficam listados e sinalizados, sem compra genérica.</p>
   <Choose label="Conjunto opcional (itens Mundanos)" value="" options={equipmentKits.map(k=>k.name)} onChange={applyKit}/>
   <p className="my-4 text-xs text-term-warn">Cap. 9.18: orçamento de 30 SL em equipamentos + 5 SL em dinheiro; até 10 SL não gastos viram dinheiro na carteira. Preços de armas da seção 9.5 são provisórios.</p>
   <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_220px]">
