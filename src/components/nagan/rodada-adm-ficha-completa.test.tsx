@@ -19,18 +19,30 @@ const sheetRow = {
 };
 
 const listAdminSheets = vi.fn(async () => ({
-  version: 'adm-2026-12-21-sem-motivo-diagnostico',
+  version: 'adm-2026-12-21-exclusao-total',
   auditUnavailable: true,
   missingMigrations: ['0011'],
   audit: [],
+  orphanRecordsError: null,
+  orphanRecords: [
+    {
+      id: 'rec-orfao',
+      name: 'Registro Legado',
+      ownerId: 'user-2',
+      ownerUsername: 'colega',
+      visibility: 'public',
+      createdAt: '2026-12-10T12:00:00.000Z',
+    },
+  ],
   sheets: [sheetRow],
 }));
-const adminDeleteSheet = vi.fn(async () => ({ ok: true, name: 'Lina Ventânia', viaFallback: true, attempts: [], warnings: [] }));
+const adminDeleteSheet = vi.fn(async () => ({ ok: true, name: 'Lina Ventânia', viaFallback: true, attempts: [], warnings: [], orphansCleaned: 1 }));
+const adminDeleteOrphanRecord = vi.fn(async () => ({ ok: true, name: 'Registro Legado', viaFallback: false, attempts: [], warnings: [] }));
 const getAdminDiagnostics = vi.fn(async () => ({
-  version: 'adm-2026-12-21-sem-motivo-diagnostico',
+  version: 'adm-2026-12-21-exclusao-total',
   serverNow: new Date().toISOString(),
   checks: [
-    { label: 'Versão do código no servidor', ok: true, detail: 'adm-2026-12-21-sem-motivo-diagnostico' },
+    { label: 'Versão do código no servidor', ok: true, detail: 'adm-2026-12-21-exclusao-total' },
     { label: 'RPC admin_delete_sheet (0011/0012)', ok: false, detail: 'não existe neste banco ([PGRST202] Could not find the function)' },
   ],
 }));
@@ -41,6 +53,7 @@ vi.mock('@/lib/nagan/admin.functions', () => ({
   adminAdjustPoints: vi.fn(),
   adminSetAttributes: vi.fn(),
   adminDeleteSheet: (...args: unknown[]) => adminDeleteSheet(...(args as [])),
+  adminDeleteOrphanRecord: (...args: unknown[]) => adminDeleteOrphanRecord(...(args as [])),
   getAdminDiagnostics: (...args: unknown[]) => getAdminDiagnostics(...(args as [])),
 }));
 vi.mock('@/lib/nagan/queries', () => ({
@@ -88,7 +101,8 @@ describe('ADM: ficha completa, edição e exclusão pelo painel', () => {
     sessionStorage.clear();
     listAdminSheets.mockClear();
     adminDeleteSheet.mockClear();
-    adminDeleteSheet.mockResolvedValue({ ok: true, name: 'Lina Ventânia', viaFallback: true, attempts: [], warnings: [] });
+    adminDeleteSheet.mockResolvedValue({ ok: true, name: 'Lina Ventânia', viaFallback: true, attempts: [], warnings: [], orphansCleaned: 1 });
+    adminDeleteOrphanRecord.mockClear();
   });
 
   it('lista com dono, aviso de migração e botões de ver/editar/excluir', async () => {
@@ -100,7 +114,7 @@ describe('ADM: ficha completa, edição e exclusão pelo painel', () => {
     expect(screen.getByRole('button', { name: /Ver ficha completa/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /PT\/PA e atributos/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Excluir$/ })).toBeTruthy();
-    expect(screen.getByText(/Versão do painel: adm-2026-12-21-sem-motivo-diagnostico/)).toBeTruthy();
+    expect(screen.getByText(/Versão do painel: adm-2026-12-21-exclusao-total/)).toBeTruthy();
     expect(screen.getByText(/Motivo é opcional/)).toBeTruthy();
   });
 
@@ -144,6 +158,25 @@ describe('ADM: ficha completa, edição e exclusão pelo painel', () => {
     await waitFor(() => expect(adminDeleteSheet).toHaveBeenCalled());
     expect(adminDeleteSheet).toHaveBeenCalledWith({
       data: { sheetId: 'sheet-1', confirmName: '  lina   ventania ', reason: '' },
+    });
+  });
+
+  it('lista registro sem ficha e exclui órfão com confirmação pelo nome, sem motivo', async () => {
+    renderAdmin();
+    expect(await screen.findByText(/REGISTROS DE PERSONAGEM SEM FICHA \(1\)/)).toBeTruthy();
+    expect(screen.getByText(/Registro Legado/)).toBeTruthy();
+    expect(screen.getByText(/colega · público · criado em/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Excluir registro$/ }));
+    const confirm = await screen.findByLabelText('Digite o nome do registro órfão');
+    const button = screen.getByRole('button', { name: /Excluir registro permanentemente/ });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(confirm, { target: { value: 'registro legado' } });
+    expect((screen.getByLabelText('Motivo da exclusão do registro órfão') as HTMLInputElement).placeholder).toContain('opcional');
+    expect((button as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(button);
+    await waitFor(() => expect(adminDeleteOrphanRecord).toHaveBeenCalled());
+    expect(adminDeleteOrphanRecord).toHaveBeenCalledWith({
+      data: { recordId: 'rec-orfao', confirmName: 'registro legado', reason: '' },
     });
   });
 

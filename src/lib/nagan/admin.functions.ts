@@ -7,15 +7,20 @@ import { applyPointDelta, buildPointMovementDetails } from './progression-histor
 import { extractRollCard, ROLL_ACTION_KINDS } from './roll-card';
 import {
   ADMIN_PANEL_VERSION,
+  cleanupCharacterResidues,
   confirmNameMatches,
   fallbackAdjustPoints,
+  fallbackDeleteOrphanRecord,
   fallbackDeleteSheet,
   fallbackSetAttributes,
   formatAttempts,
   formatDbError,
   isMissingFunctionError,
+  isResidueError,
+  listOrphanCharacterRecords,
   type AdminAttempt,
   type AdminDbClient,
+  type OrphanCharacterRecord,
 } from './admin-fallback';
 
 // Aba ADM ampliada: PT/PA, atributos permanentes sem custo e exclusão forte.
@@ -27,6 +32,10 @@ import {
 // cliente autenticado. Qualquer falha de RPC cai para o próximo caminho, que
 // reverifica sessão/nome/saldo/versão; cada tentativa é registrada e
 // devolvida à tela. Sucesso só após reler o banco e confirmar o efeito.
+// Exclusão é TOTAL: ficha + registro vinculado + ranking + party + registros
+// órfãos duplicados do mesmo dono/nome, verificados em todas as fontes —
+// Personagens lista player_records, e órfão sem ficha mantinha o personagem
+// visível mesmo com a ficha excluída.
 const attributeTargetsSchema = z.object({
   FOR: z.number().int().min(0).max(20),
   AGI: z.number().int().min(0).max(20),
@@ -136,13 +145,31 @@ export const listAdminSheets = createServerFn({ method: 'GET' })
     if (entities.error) missingMigrations.push('0009');
     if (initialPt.error) missingMigrations.push('0010');
     if (audit.error) missingMigrations.push('0011');
+    // Registros de personagem SEM ficha vinculada: é o que mantém
+    // personagem fantasma em Personagens/Jogadores/Party após excluir a
+    // ficha. O ADM (reverificado) enxerga todos via RLS; falha aqui não
+    // derruba a lista de fichas, mas aparece como aviso exato no painel.
+    let orphanRecords: OrphanCharacterRecord[] = [];
+    let orphanRecordsError: string | null = null;
+    try {
+      orphanRecords = await listOrphanCharacterRecords(
+        context.supabase as unknown as AdminDbClient,
+      );
+    } catch (error) {
+      orphanRecordsError = formatDbError(error);
+    }
     // Nome de usuário do dono de cada ficha (profiles só é legível pelo
     // próprio dono via RLS; o ADM já reverificado lê pelo cliente
     // privilegiado, só id + username).
     const ownerNames = new Map<string, string>();
     try {
       const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-      const ownerIds = [...new Set((sheets.data ?? []).map((row) => row.owner_id))];
+      const ownerIds = [
+        ...new Set([
+          ...(sheets.data ?? []).map((row) => row.owner_id),
+          ...orphanRecords.flatMap((orphan) => (orphan.ownerId ? [orphan.ownerId] : [])),
+        ]),
+      ];
       if (ownerIds.length) {
         const profiles = await supabaseAdmin.from('profiles').select('id,username').in('id', ownerIds);
         for (const profile of profiles.data ?? []) {
@@ -158,6 +185,11 @@ export const listAdminSheets = createServerFn({ method: 'GET' })
       auditUnavailable: Boolean(audit.error),
       missingMigrations,
       audit: audit.error ? [] : (audit.data ?? []),
+      orphanRecordsError,
+      orphanRecords: orphanRecords.map((orphan) => ({
+        ...orphan,
+        ownerUsername: orphan.ownerId ? (ownerNames.get(orphan.ownerId) ?? '') : '',
+      })),
       sheets: (sheets.data ?? []).map((row) => {
         let sheet: Sheet | null = null;
         try { sheet = sheetSchema.parse(row.sheet); } catch { sheet = null; }
@@ -411,6 +443,12 @@ export const adminDeleteSheet = createServerFn({ method: 'POST' })
     const warnings: string[] = [];
     let viaFallback = false;
     let deleted = false;
+    // Exclusão TOTAL: sucesso só quando ficha, registro vinculado, ranking,
+    // party e órfãos duplicados do mesmo dono/nome sumiram de todas as
+    // fontes (Personagens lista player_records, não fichas).
+    let orphansCleaned = 0;
+    let totalVerified = false;
+    let residues: string[] = [];
     const sheetGone = async () => {
       const remaining = await context.supabase
         .from('player_character_sheets')
@@ -464,12 +502,27 @@ export const adminDeleteSheet = createServerFn({ method: 'POST' })
           });
           attempts.push(...fallback.attempts);
           warnings.push(...fallback.warnings);
+          orphansCleaned += fallback.orphansCleaned;
+          // A cascata já limpou órfãos e verificou todas as fontes.
+          totalVerified = true;
           deleted = await sheetGone();
           if (!deleted) {
+            totalVerified = false;
             attempts.push({ step: 'confirmação final', ok: false, detail: 'ficha ainda visível após a cascata' });
           }
         } catch (error) {
-          attempts.push({ step: 'cascata no servidor', ok: false, detail: formatDbError(error) });
+          if (isResidueError(error)) {
+            // Ficha apagada, mas sobrou resíduo (ex.: órfão que o cliente
+            // privilegiado não apagou): a limpeza é tentada de novo abaixo
+            // pelo cliente autenticado ADM, onde a RLS permitir.
+            attempts.push(...error.attempts);
+            warnings.push(...error.warnings);
+            orphansCleaned += error.orphansCleaned;
+            residues = error.residues;
+            deleted = await sheetGone();
+          } else {
+            attempts.push({ step: 'cascata no servidor', ok: false, detail: formatDbError(error) });
+          }
         }
       }
     }
@@ -488,9 +541,8 @@ export const adminDeleteSheet = createServerFn({ method: 'POST' })
           attempts.push({
             step: 'delete do registro (sessão ADM)',
             ok: true,
-            detail: 'registro apagado; ficha caiu em cascata (participante do ranking, se houver, pode ter ficado órfão)',
+            detail: 'registro apagado; ficha caiu em cascata',
           });
-          warnings.push('Exclusão feita pelo caminho da sessão ADM: confira se sobrou participante órfão no Ranking.');
           deleted = true;
         } else {
           attempts.push({ step: 'delete do registro (sessão ADM)', ok: false, detail: 'registro apagado, mas a ficha continua no banco' });
@@ -506,7 +558,120 @@ export const adminDeleteSheet = createServerFn({ method: 'POST' })
           'Abra o diagnóstico do ADM, tire um print desta mensagem e do painel e envie para análise.',
       );
     }
-    return { ok: true, name, viaFallback, attempts, warnings };
+
+    // Limpeza + verificação TOTAL para os caminhos que só apagaram a ficha
+    // (RPC 0011/0012 e delete pela sessão ADM) e retry do resíduo da
+    // cascata. Sem cliente privilegiado, usa o cliente autenticado ADM: a
+    // RLS permite apagar player_records e player_party_members; o que ela
+    // não permitir (ex.: participante do ranking) vira resíduo listado.
+    if (!totalVerified) {
+      const target = {
+        sheetId: data.sheetId,
+        recordId: row.record_id,
+        ownerId: row.owner_id,
+        name,
+      };
+      const authClient = context.supabase as unknown as AdminDbClient;
+      const firstClient = privileged.client ?? authClient;
+      const cleanup = await cleanupCharacterResidues(firstClient, target, attempts);
+      orphansCleaned += cleanup.orphansCleaned;
+      residues = cleanup.residues;
+      if (residues.length && privileged.client) {
+        attempts.push({
+          step: 'limpeza de resíduo (sessão ADM)',
+          ok: true,
+          detail: 'tentando de novo pelo cliente autenticado, onde a RLS permitir',
+        });
+        const retry = await cleanupCharacterResidues(authClient, target, attempts);
+        orphansCleaned += retry.orphansCleaned;
+        residues = retry.residues;
+      }
+    }
+    if (residues.length) {
+      throw new Error(
+        `Exclusão incompleta do personagem "${name}": sobrou ${residues.join('; ')}. ` +
+          `Tentativas: ${formatAttempts(attempts)}. ` +
+          'O que sobrou continua visível no sistema; abra o diagnóstico do ADM e envie um print desta mensagem.',
+      );
+    }
+    return { ok: true, name, viaFallback, attempts, warnings, orphansCleaned };
+  });
+
+// Exclusão de registro órfão já existente (personagem sem ficha que
+// continua em Personagens/Jogadores/Party): confirmação pelo nome, motivo
+// opcional, apaga ranking/party/registro e verifica todas as fontes.
+// Registro com ficha vinculada é recusado — esse sai pela lista de Fichas.
+export const adminDeleteOrphanRecord = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(z.object({
+    recordId: z.string().uuid(),
+    confirmName: z.string().trim().min(1).max(200),
+    reason: z.string().trim().max(2000).optional().default(''),
+  }))
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const attempts: AdminAttempt[] = [];
+    const privileged = await tryPrivilegedClient();
+    const clients: Array<{ label: string; client: AdminDbClient }> = [];
+    if (privileged.client) {
+      clients.push({ label: 'cliente privilegiado do servidor', client: privileged.client });
+    } else {
+      attempts.push({
+        step: 'cliente privilegiado do servidor',
+        ok: false,
+        detail: privileged.error ?? 'indisponível (variáveis do servidor ausentes)',
+      });
+    }
+    // Último caminho: sessão ADM autenticada (RLS permite apagar
+    // player_records/player_party_members; ranking pode virar resíduo).
+    clients.push({
+      label: 'sessão ADM autenticada',
+      client: context.supabase as unknown as AdminDbClient,
+    });
+    let lastError: unknown = null;
+    let residueFailure: Error | null = null;
+    for (const { label, client } of clients) {
+      try {
+        const result = await fallbackDeleteOrphanRecord(client, {
+          actorId: context.userId,
+          recordId: data.recordId,
+          confirmName: data.confirmName,
+          reason: data.reason,
+        });
+        return {
+          ok: true,
+          name: result.name,
+          viaFallback: label !== 'cliente privilegiado do servidor',
+          attempts: [...attempts, ...result.attempts],
+          warnings: result.warnings,
+        };
+      } catch (error) {
+        lastError = error;
+        if (isResidueError(error)) {
+          residueFailure = error;
+          attempts.push(...error.attempts);
+          // Registro já pode ter caído; o próximo cliente tenta limpar o
+          // resíduo. Se o registro sumiu, ele responde "não encontrado" e
+          // o erro de resíduo original é o que vale.
+          continue;
+        }
+        // Erro de regra (nome, ficha vinculada, sessão) não muda de cliente.
+        if (/não confere|tem ficha de personagem|tipo "|expirada/i.test(formatDbError(error))) {
+          throw error;
+        }
+        attempts.push({ step: label, ok: false, detail: formatDbError(error) });
+      }
+    }
+    if (residueFailure) {
+      throw new Error(
+        `${residueFailure.message} Tentativas: ${formatAttempts(attempts)}`,
+      );
+    }
+    void lastError;
+    throw new Error(
+      `Exclusão do registro órfão não executada. Tentativas: ${formatAttempts(attempts)}. ` +
+        'Abra o diagnóstico do ADM e envie um print desta mensagem.',
+    );
   });
 
 

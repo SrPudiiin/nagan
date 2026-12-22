@@ -28,7 +28,7 @@ export function PlayerAdmin({world}:{world:PlayerWorld}){
   const exit=useRef(()=>lock().then(()=>qc.invalidateQueries({queryKey:['player-world']})));
   const router=useRouter();
   const active=!!until&&new Date(until).getTime()>Date.now();
-  async function refresh(){await qc.invalidateQueries({queryKey:['player-world']});}
+  async function refresh(){await Promise.all([qc.invalidateQueries({queryKey:['player-world']}),qc.invalidateQueries({queryKey:['admin-sheets']}),qc.invalidateQueries({queryKey:['ranking']}),qc.invalidateQueries({queryKey:['nagan-sheets']})]);}
   async function act(fn:()=>Promise<unknown>,message:string){setBusy(true);try{await fn();await refresh();toast.success(message);}catch(e){toast.error(e instanceof Error?e.message:'Não foi possível concluir.');}finally{setBusy(false);}}
   useEffect(()=>{if(!until)return;const timer=setTimeout(()=>{setUntil(null);setExpired(true);void refresh();toast.info('Sessão administrativa expirada. Digite a senha para continuar de onde parou.');},Math.max(0,new Date(until).getTime()-Date.now()));return()=>clearTimeout(timer);},[until]);
   // Leaving ADM revokes the server-side role, including browser back navigation.
