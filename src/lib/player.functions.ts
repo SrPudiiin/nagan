@@ -21,7 +21,8 @@ export const unlockPlayerAdmin = createServerFn({method:'POST'}).middleware([req
     if(!expected) throw new Error('Acesso administrativo ainda não configurado.');
     const {supabaseAdmin} = await import('@/integrations/supabase/client.server');
     const attempt = await supabaseAdmin.rpc('consume_player_admin_attempt',{_user_id:context.userId});
-    if(attempt.error || !attempt.data) throw new Error('Limite de tentativas atingido. Aguarde 15 minutos.');
+    if(attempt.error) throw new Error(`Não foi possível verificar a tentativa no banco: ${attempt.error.code ? `[${attempt.error.code}] ` : ''}${attempt.error.message}. Confira as migrações e as variáveis do servidor no Lovable Cloud.`);
+    if(!attempt.data) throw new Error('Limite de tentativas atingido. Aguarde 15 minutos.');
     // Fixed-size digests avoid a timing comparison of the configured credential.
     const encode = new TextEncoder();
     const [left,right] = await Promise.all([crypto.subtle.digest('SHA-256',encode.encode(expected)), crypto.subtle.digest('SHA-256',encode.encode(data.password))]);
@@ -30,7 +31,7 @@ export const unlockPlayerAdmin = createServerFn({method:'POST'}).middleware([req
     if(difference !== 0) throw new Error('Acesso negado. Senha incorreta.');
     const expires_at = new Date(Date.now()+ADMIN_SESSION_MS).toISOString();
     const {error} = await supabaseAdmin.from('user_roles').upsert({user_id:context.userId,role:'admin',expires_at},{onConflict:'user_id,role'});
-    if(error) throw new Error('Não foi possível abrir a sessão administrativa.');
+    if(error) throw new Error(`Não foi possível abrir a sessão administrativa: ${error.code ? `[${error.code}] ` : ''}${error.message}`);
     return {expires_at};
   });
 

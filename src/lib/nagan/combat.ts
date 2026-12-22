@@ -244,9 +244,9 @@ export function applySheetAction(original:Sheet,originalItems:Item[],originalSta
  const pkCostPreview=(base:number)=>base>1&&spiritualAvailable()?Math.max(1,base-1):base;
  const chargePkActivation=(base:number)=>{const cost=pkCostPreview(base);if(cost<base)state.used.push('Espiritual');resource('pk',-cost);return cost;};
  if(a.kind==='initialize'){if(state.initialized)throw new Error('Inventário já integrado.');const m=migrateLegacy(sheet);items=m.items;state.initialized=true;details={unresolved:m.unresolved,imported:items.length};label='Inventário inicial integrado';}
- else if(a.kind==='resource'){if(!a.reason.trim())throw new Error('Informe o motivo do ajuste.');const before=sheet.resources?.[a.resource]??resourceTotals(sheet)[a.resource];const final=a.target!==null?a.target:before+a.amount;if(final<0||final>resourceTotals(sheet)[a.resource])throw new Error('Valor fora dos limites do recurso.');resource(a.resource,final-before);details={resource:a.resource,before,after:final,reason:a.reason};label=`Ajuste de ${a.resource.toUpperCase()}`;}
+ else if(a.kind==='resource'){if(!admin&&!a.reason.trim())throw new Error('Informe o motivo do ajuste.');const before=sheet.resources?.[a.resource]??resourceTotals(sheet)[a.resource];const final=a.target!==null?a.target:before+a.amount;if(final<0||final>resourceTotals(sheet)[a.resource])throw new Error('Valor fora dos limites do recurso.');resource(a.resource,final-before);details={resource:a.resource,before,after:final,reason:a.reason};label=`Ajuste de ${a.resource.toUpperCase()}`;}
  else if(a.kind==='permission'){if(!admin)throw new Error('Apenas o mestre altera a autorização.');state.allowModifiers=a.permission;label='Autorização de modificadores';}
- else if(a.kind==='modifier'){if(!admin&&!state.allowModifiers)throw new Error('O mestre não autorizou ajustes de máximos ou modificadores.');if(!a.reason.trim())throw new Error('Informe a origem do ajuste.');state.bonuses=a.bonuses;details={before:originalState.bonuses,after:a.bonuses,reason:a.reason};}
+ else if(a.kind==='modifier'){if(!admin&&!state.allowModifiers)throw new Error('O mestre não autorizou ajustes de máximos ou modificadores.');if(!admin&&!a.reason.trim())throw new Error('Informe a origem do ajuste.');state.bonuses=a.bonuses;details={before:originalState.bonuses,after:a.bonuses,reason:a.reason};}
  else if(a.kind==='add'){
   const model=findModel(a.modelId);if(!model)throw new Error('Selecione um item do catálogo.');
   if(model.category==='Aura'||a.quality==='Aura'||a.quality==='Ego')throw new Error('Aura e Ego são entidades conscientes: cadastro e vínculo pelo mestre na aba Equipamentos, nunca aquisição pelo catálogo/loja (9.10/9.11).');
@@ -258,15 +258,15 @@ export function applySheetAction(original:Sheet,originalItems:Item[],originalSta
   if(a.acquisition==='buy'){
    if(!walletAfter)throw new Error('Carteira indisponível: aplique a migração 0011 para comprar descontando moedas.');
    const unitNr=priceToNr(first.profile.price);
-   if(unitNr===null)throw new Error(`${model.name} não tem preço fechado no livro: compra exige valor definido pelo mestre; registre como aquisição sem compra com motivo.`);
+   if(unitNr===null)throw new Error(`${model.name} não tem preço fechado no livro: compra exige valor definido pelo mestre; registre como aquisição sem compra.`);
    if(a.quality==='Mágica')throw new Error('Qualidade Mágica não tem preço fechado de loja no livro (faixa por raridade): aquisição com o mestre, registrada sem compra ou com ajuste manual da carteira.');
-   if(a.chosenProperties.length)throw new Error('Propriedades escolhidas têm valor de referência próprio: feche o preço com o mestre e registre sem compra, ajustando a carteira com motivo.');
+   if(a.chosenProperties.length)throw new Error('Propriedades escolhidas têm valor de referência próprio: feche o preço com o mestre e registre sem compra, ajustando a carteira.');
    priceNr=unitNr*q;
    const before=walletAfter;
    walletAfter=payCoins(before,priceNr);
    moneyDeltaNr=-priceNr;
    details={walletBefore:before,walletAfter,priceNr};
-  }else if(!a.reason.trim())throw new Error('Aquisição sem compra (loot/mestre) exige motivo/origem registrado.');
+  }else if(!admin&&!a.reason.trim())throw new Error('Aquisição sem compra (loot/mestre) exige motivo/origem registrado.');
   if(first.profile.pv>0){for(let n=0;n<q;n++)items.push(n?createItem(model,a.quality,material,crypto.randomUUID(),a.chosenProperties):first);}else items.push({...first,quantity:q*packQuantity(model)});
   label=a.acquisition==='buy'?`Compra: ${model.name} (${formatTotalNr(priceNr??0)})`:`Aquisição sem compra: ${model.name}`;
   details={...details,quantity:q,quality:a.quality,material,chosenProperties:a.chosenProperties,acquisition:a.acquisition,reason:a.reason};
@@ -274,7 +274,7 @@ export function applySheetAction(original:Sheet,originalItems:Item[],originalSta
  else if(a.kind==='money'){
   if(!walletAfter)throw new Error('Carteira indisponível: aplique a migração 0011 para editar moedas.');
   if(!a.coins)throw new Error('Informe a quantidade de cada moeda.');
-  if(!a.reason.trim())throw new Error('Alteração da carteira exige motivo.');
+  if(!admin&&!a.reason.trim())throw new Error('Alteração da carteira exige motivo.');
   const before=walletAfter;
   walletAfter=coinCountsSchema.parse(a.coins);
   moneyDeltaNr=totalNr(walletAfter)-totalNr(before);
