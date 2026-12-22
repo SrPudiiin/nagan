@@ -178,6 +178,29 @@ describe('moedas e carteira (9.17)', () => {
     expect(edited.label).toContain('Carteira');
   });
 
+  it('ADM registra sem compra e edita carteira SEM motivo; jogador continua exigindo', () => {
+    const sheet = normalizeResources(emptySheet(), true);
+    const potion = itemModels.find((m) => m.name === 'Poção Vida Comum')!;
+    const granted = applySheetAction(sheet, [], combatStateSchema.parse({ initialized: true }),
+      action({ modelId: potion.id, quality: 'Mundana', amount: 1, acquisition: 'grant', reason: '' }),
+      true, Date.now(), coinsFromNr(500));
+    expect(granted.items).toHaveLength(1);
+    const edited = applySheetAction(sheet, [], combatStateSchema.parse({ initialized: true }),
+      action({ kind: 'money', coins: { nr: 1, li: 0, sl: 0, lu: 0 }, reason: '' }),
+      true, Date.now(), coinsFromNr(500));
+    expect(edited.wallet).toEqual({ nr: 1, li: 0, sl: 0, lu: 0 });
+    expect(() => applySheetAction(sheet, [], combatStateSchema.parse({ initialized: true }),
+      action({ kind: 'money', coins: { nr: 1, li: 0, sl: 0, lu: 0 }, reason: '' }),
+      false, Date.now(), coinsFromNr(500))).toThrow('exige motivo');
+    const adjusted = applySheetAction(sheet, [], combatStateSchema.parse({ initialized: true }),
+      action({ kind: 'resource', resource: 'pv', amount: -1, reason: '' }),
+      true, Date.now(), coinsFromNr(500));
+    expect(adjusted.sheet.resources?.pv).toBe((sheet.resources?.pv ?? 0) - 1);
+    expect(() => applySheetAction(sheet, [], combatStateSchema.parse({ initialized: true }),
+      action({ kind: 'resource', resource: 'pv', amount: -1, reason: '' }),
+      false, Date.now(), coinsFromNr(500))).toThrow('motivo');
+  });
+
   it('material comprado vira componente com material registrado', () => {
     const sheet = normalizeResources(emptySheet(), true);
     const iron = materialModels.find((m) => m.name === 'Ferro')!;
@@ -231,6 +254,19 @@ describe('ADM: pontos, atributos e exclusão', () => {
     expect(sql).toContain("role='admin' AND expires_at>now()");
     expect(sql).toContain('GRANT EXECUTE ON FUNCTION public.admin_delete_sheet(uuid,uuid,text,text) TO service_role');
     expect(sql).toContain('Saldo insuficiente na carteira');
+    expect(sql).not.toMatch(/DROP TABLE|TRUNCATE/i);
+  });
+
+  it('migração 0012: exclusão limpa notificações/histórico do ranking antes do participante', () => {
+    const sql = readFileSync('drizzle/migrations/0012_admin_delete_ranking_history.sql', 'utf8');
+    const notifications = sql.indexOf('DELETE FROM public.player_ranking_notifications');
+    const history = sql.indexOf('DELETE FROM public.player_ranking_history');
+    const participant = sql.indexOf('DELETE FROM public.player_ranking WHERE');
+    expect(notifications).toBeGreaterThan(-1);
+    expect(history).toBeGreaterThan(notifications);
+    expect(participant).toBeGreaterThan(history);
+    expect(sql).toContain("CREATE TABLE IF NOT EXISTS public.player_admin_audit");
+    expect(sql).toContain("_reason text DEFAULT ''");
     expect(sql).not.toMatch(/DROP TABLE|TRUNCATE/i);
   });
 });

@@ -380,7 +380,7 @@ function EntityCard({ entity }: { entity: SpecialEntity }) {
               />
             </label>
             <label className="min-w-40 flex-1 text-sm">
-              Motivo do ajuste
+              Motivo do ajuste (opcional)
               <Input
                 aria-label="Motivo do ajuste de integridade"
                 value={reason}

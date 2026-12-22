@@ -6,18 +6,27 @@ import { progressionSchema } from './progression-model';
 import { applyPointDelta, buildPointMovementDetails } from './progression-history';
 import { extractRollCard, ROLL_ACTION_KINDS } from './roll-card';
 import {
+  ADMIN_PANEL_VERSION,
   confirmNameMatches,
   fallbackAdjustPoints,
   fallbackDeleteSheet,
   fallbackSetAttributes,
+  formatAttempts,
+  formatDbError,
   isMissingFunctionError,
+  type AdminAttempt,
   type AdminDbClient,
 } from './admin-fallback';
 
 // Aba ADM ampliada: PT/PA, atributos permanentes sem custo e exclusão forte.
-// Tudo exige admin temporário verificado no backend (has_player_admin) e as
-// gravações passam por RPCs service-only que reverificam o papel e gravam
-// auditoria em player_admin_audit (migração 0011).
+// Tudo exige admin temporário verificado no backend (has_player_admin).
+// Motivo é OPCIONAL em toda ação do ADM (pedido do Emanuel, 21/12/2026); a
+// auditoria continua gravando ator, ação, antes/depois e data.
+// Cascata de escrita: RPC da 0011 → caminho alternativo no servidor
+// (admin-fallback.ts) → deletes diretos → (exclusão) delete do registro pelo
+// cliente autenticado. Qualquer falha de RPC cai para o próximo caminho, que
+// reverifica sessão/nome/saldo/versão; cada tentativa é registrada e
+// devolvida à tela. Sucesso só após reler o banco e confirmar o efeito.
 const attributeTargetsSchema = z.object({
   FOR: z.number().int().min(0).max(20),
   AGI: z.number().int().min(0).max(20),
@@ -57,6 +66,12 @@ async function requireAdmin(context: {
   };
 }) {
   const admin = await context.supabase.rpc('has_player_admin');
+  if ((admin as { error?: unknown }).error) {
+    throw new Error(
+      `Não foi possível confirmar a sessão administrativa no banco: ${formatDbError((admin as { error?: unknown }).error)}. ` +
+        'Abra o diagnóstico do ADM e envie um print se persistir.',
+    );
+  }
   if (admin.data) return;
   // Distingue sessão vencida (reabrir com a senha, sem perder o lugar) de
   // quem nunca desbloqueou o painel.
@@ -76,6 +91,29 @@ async function requireAdmin(context: {
       ? `${ADMIN_SESSION_EXPIRED}: digite a senha do ADM novamente para continuar de onde parou.`
       : 'Acesso negado: desbloqueie o painel ADM com a senha para esta ação.',
   );
+}
+
+
+// Cliente privilegiado sem lançar: se as variáveis do servidor faltarem no
+// Lovable, o erro exato entra nas tentativas e a cascata continua pelo
+// caminho que não depende dele (exclusão pelo cliente autenticado).
+async function tryPrivilegedClient(): Promise<{ client: AdminDbClient | null; error: string | null }> {
+  try {
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    // Acessar uma propriedade força a construção (Proxy preguiçoso) e expõe
+    // já aqui a falta de SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY.
+    void (supabaseAdmin as unknown as Record<string, unknown>)['from'];
+    return { client: supabaseAdmin as unknown as AdminDbClient, error: null };
+  } catch (error) {
+    return { client: null, error: formatDbError(error) };
+  }
+}
+
+function privilegedEnvPresence() {
+  const missing: string[] = [];
+  if (!process.env['SUPABASE_URL']) missing.push('SUPABASE_URL');
+  if (!process.env['SUPABASE_SERVICE_ROLE_KEY']) missing.push('SUPABASE_SERVICE_ROLE_KEY');
+  return missing;
 }
 
 export const listAdminSheets = createServerFn({ method: 'GET' })
@@ -116,6 +154,7 @@ export const listAdminSheets = createServerFn({ method: 'GET' })
     }
     const bySheet = new Map((progressions.data ?? []).map((row) => [row.sheet_id, row]));
     return {
+      version: ADMIN_PANEL_VERSION,
       auditUnavailable: Boolean(audit.error),
       missingMigrations,
       audit: audit.error ? [] : (audit.data ?? []),
@@ -151,7 +190,7 @@ export const adminAdjustPoints = createServerFn({ method: 'POST' })
     requestId: z.string().uuid(),
     paDelta: z.number().int().min(-100000).max(100000).default(0),
     ptDelta: z.number().int().min(-100000).max(100000).default(0),
-    reason: z.string().trim().min(1).max(2000),
+    reason: z.string().trim().max(2000).optional().default(''),
   }))
   .handler(async ({ data, context }) => {
     await requireAdmin(context);
@@ -177,30 +216,47 @@ export const adminAdjustPoints = createServerFn({ method: 'POST' })
     };
     const updated = normalizeResources(sheet, false);
     const totals = resourceTotals(updated);
-    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-    const result = await supabaseAdmin.rpc('admin_adjust_points', {
-      _actor: context.userId,
-      _sheet_id: data.sheetId,
-      _version: p.data.version,
-      _sheet_version: s.data.version,
-      _request_id: data.requestId,
-      _reason: data.reason,
-      _pa_delta: data.paDelta,
-      _pt_delta: data.ptDelta,
-      _state: sheet.progression,
-      _sheet: updated,
-      _resources: { ...totals, raceName: getRace(updated)?.name ?? '', pvCurrent: updated.resources?.pv ?? totals.pv, pkCurrent: updated.resources?.pk ?? totals.pk },
-      _details: details,
-    });
+    const attempts: AdminAttempt[] = [];
+    const warnings: string[] = [];
     let viaFallback = false;
-    if (result.error) {
-      if (!isMissingFunctionError(result.error)) {
-        throw new Error(`Ajuste não gravado: ${result.error.message}`);
+    const privileged = await tryPrivilegedClient();
+    if (!privileged.client) {
+      attempts.push({ step: 'cliente privilegiado do servidor', ok: false, detail: privileged.error ?? 'indisponível' });
+      throw new Error(
+        `Ajuste não gravado: o servidor não tem acesso privilegiado ao banco. Tentativas: ${formatAttempts(attempts)}. ` +
+          'Confira no Lovable Cloud as variáveis SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY (chave secreta/service role do mesmo projeto).',
+      );
+    }
+    let rpcOk = false;
+    try {
+      const result = await privileged.client.rpc('admin_adjust_points', {
+        _actor: context.userId,
+        _sheet_id: data.sheetId,
+        _version: p.data.version,
+        _sheet_version: s.data.version,
+        _request_id: data.requestId,
+        _reason: data.reason,
+        _pa_delta: data.paDelta,
+        _pt_delta: data.ptDelta,
+        _state: sheet.progression,
+        _sheet: updated,
+        _resources: { ...totals, raceName: getRace(updated)?.name ?? '', pvCurrent: updated.resources?.pv ?? totals.pv, pkCurrent: updated.resources?.pk ?? totals.pk },
+        _details: details,
+      });
+      if (result.error) {
+        attempts.push({ step: 'RPC admin_adjust_points (0011)', ok: false, detail: formatDbError(result.error) });
+      } else {
+        attempts.push({ step: 'RPC admin_adjust_points (0011)', ok: true, detail: 'gravado' });
+        rpcOk = true;
       }
-      // Migração 0011 ausente: caminho alternativo no servidor, com guarda
-      // de versão/saldo, histórico e auditoria (admin-fallback.ts).
+    } catch (error) {
+      attempts.push({ step: 'RPC admin_adjust_points (0011)', ok: false, detail: formatDbError(error) });
+    }
+    if (!rpcOk) {
+      // Qualquer falha da RPC (ausente, parcial, permissão, rede) cai para o
+      // caminho alternativo, que reverifica sessão, saldo e versão.
       viaFallback = true;
-      await fallbackAdjustPoints(supabaseAdmin as unknown as AdminDbClient, {
+      const fallback = await fallbackAdjustPoints(privileged.client, {
         actorId: context.userId,
         sheetId: data.sheetId,
         sheetName: sheet.identity.name,
@@ -214,10 +270,16 @@ export const adminAdjustPoints = createServerFn({ method: 'POST' })
         requestId: data.requestId,
         reason: data.reason,
         details,
+      }).catch((error: unknown) => {
+        throw new Error(
+          `Ajuste não gravado. Tentativas: ${formatAttempts(attempts)} · caminho alternativo: ${formatDbError(error)}`,
+        );
       });
+      attempts.push(...fallback.attempts);
+      warnings.push(...fallback.warnings);
     }
     // Confirma a gravação relendo o saldo: nunca reportar sucesso sem o
-    // banco mostrar o novo valor (feedback do Emanuel: ajuste "sumia").
+    // banco mostrar o novo valor.
     const { data: after } = await context.supabase
       .from('player_progression')
       .select('pa,pt')
@@ -226,10 +288,12 @@ export const adminAdjustPoints = createServerFn({ method: 'POST' })
     const expected = { pa: balanceBefore.pa + data.paDelta, pt: balanceBefore.pt + data.ptDelta };
     if (!after || after.pa !== expected.pa || after.pt !== expected.pt) {
       throw new Error(
-        'Ajuste não confirmado no banco. Atualize a lista e tente novamente; se persistir, confira as migrações no Lovable Cloud.',
+        `Ajuste não confirmado no banco (esperado PA ${expected.pa} · PT ${expected.pt}` +
+          `${after ? `, lido PA ${after.pa} · PT ${after.pt}` : ', ficha não relida'}). ` +
+          `Tentativas: ${formatAttempts(attempts)}`,
       );
     }
-    return { ok: true, pa: after.pa, pt: after.pt, viaFallback };
+    return { ok: true, pa: after.pa, pt: after.pt, viaFallback, attempts, warnings };
   });
 
 export const adminSetAttributes = createServerFn({ method: 'POST' })
@@ -237,7 +301,7 @@ export const adminSetAttributes = createServerFn({ method: 'POST' })
   .inputValidator(z.object({
     sheetId: z.string().uuid(),
     targets: attributeTargetsSchema,
-    reason: z.string().trim().min(1).max(2000),
+    reason: z.string().trim().max(2000).optional().default(''),
   }))
   .handler(async ({ data, context }) => {
     await requireAdmin(context);
@@ -250,24 +314,41 @@ export const adminSetAttributes = createServerFn({ method: 'POST' })
     const before = Object.fromEntries(attributes.map((attribute) => [attribute, permanent(sheet, attribute)]));
     const updated = applyAdminAttributes(sheet, data.targets);
     const totals = resourceTotals(updated);
-    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-    const result = await supabaseAdmin.rpc('admin_set_attributes', {
-      _actor: context.userId,
-      _sheet_id: data.sheetId,
-      _sheet_version: s.data.version,
-      _reason: data.reason,
-      _before: before,
-      _after: data.targets,
-      _sheet: updated,
-      _resources: { ...totals, raceName: getRace(updated)?.name ?? '', pvCurrent: updated.resources?.pv ?? totals.pv, pkCurrent: updated.resources?.pk ?? totals.pk },
-    });
+    const attempts: AdminAttempt[] = [];
+    const warnings: string[] = [];
     let viaFallback = false;
-    if (result.error) {
-      if (!isMissingFunctionError(result.error)) {
-        throw new Error(`Atributos não gravados: ${result.error.message}`);
+    const privileged = await tryPrivilegedClient();
+    if (!privileged.client) {
+      attempts.push({ step: 'cliente privilegiado do servidor', ok: false, detail: privileged.error ?? 'indisponível' });
+      throw new Error(
+        `Atributos não gravados: o servidor não tem acesso privilegiado ao banco. Tentativas: ${formatAttempts(attempts)}. ` +
+          'Confira no Lovable Cloud as variáveis SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY.',
+      );
+    }
+    let rpcOk = false;
+    try {
+      const result = await privileged.client.rpc('admin_set_attributes', {
+        _actor: context.userId,
+        _sheet_id: data.sheetId,
+        _sheet_version: s.data.version,
+        _reason: data.reason,
+        _before: before,
+        _after: data.targets,
+        _sheet: updated,
+        _resources: { ...totals, raceName: getRace(updated)?.name ?? '', pvCurrent: updated.resources?.pv ?? totals.pv, pkCurrent: updated.resources?.pk ?? totals.pk },
+      });
+      if (result.error) {
+        attempts.push({ step: 'RPC admin_set_attributes (0011)', ok: false, detail: formatDbError(result.error) });
+      } else {
+        attempts.push({ step: 'RPC admin_set_attributes (0011)', ok: true, detail: 'gravado' });
+        rpcOk = true;
       }
+    } catch (error) {
+      attempts.push({ step: 'RPC admin_set_attributes (0011)', ok: false, detail: formatDbError(error) });
+    }
+    if (!rpcOk) {
       viaFallback = true;
-      await fallbackSetAttributes(supabaseAdmin as unknown as AdminDbClient, {
+      const fallback = await fallbackSetAttributes(privileged.client, {
         actorId: context.userId,
         sheetId: data.sheetId,
         sheetName: sheet.identity.name,
@@ -278,9 +359,15 @@ export const adminSetAttributes = createServerFn({ method: 'POST' })
         before,
         after: data.targets,
         reason: data.reason,
+      }).catch((error: unknown) => {
+        throw new Error(
+          `Atributos não gravados. Tentativas: ${formatAttempts(attempts)} · caminho alternativo: ${formatDbError(error)}`,
+        );
       });
+      attempts.push(...fallback.attempts);
+      warnings.push(...fallback.warnings);
     }
-    return { ok: true, before, after: data.targets, viaFallback };
+    return { ok: true, before, after: data.targets, viaFallback, attempts, warnings };
   });
 
 export const adminDeleteSheet = createServerFn({ method: 'POST' })
@@ -288,56 +375,256 @@ export const adminDeleteSheet = createServerFn({ method: 'POST' })
   .inputValidator(z.object({
     sheetId: z.string().uuid(),
     confirmName: z.string().trim().min(1).max(200),
-    reason: z.string().trim().min(1).max(2000),
+    reason: z.string().trim().max(2000).optional().default(''),
   }))
   .handler(async ({ data, context }) => {
     await requireAdmin(context);
-    const { data: row } = await context.supabase
+    const read = await context.supabase
       .from('player_character_sheets')
       .select('sheet,owner_id,status,record_id')
       .eq('id', data.sheetId)
       .maybeSingle();
-    if (!row) throw new Error('Ficha não encontrada (pode já ter sido excluída). Atualize a lista.');
-    const name = sheetSchema.parse(row.sheet).identity.name;
+    if (read.error) {
+      throw new Error(`Não foi possível ler a ficha no banco: ${formatDbError(read.error)}`);
+    }
+    const row = read.data;
+    if (!row) {
+      throw new Error(
+        'Ficha não encontrada para esta sessão (pode já ter sido excluída ou a sessão ADM expirou). Atualize a lista e, se preciso, digite a senha do ADM novamente.',
+      );
+    }
+    // Nome tolerante: ficha legada com JSON fora do schema não pode travar a
+    // exclusão; extrai identity.name direto do JSON quando o parse falha.
+    let name = '';
+    try {
+      name = sheetSchema.parse(row.sheet).identity.name;
+    } catch {
+      const raw = row.sheet as { identity?: { name?: unknown } } | null;
+      name = typeof raw?.identity?.name === 'string' ? raw.identity.name : '';
+    }
+    if (!name) throw new Error('Esta ficha não tem nome de personagem no banco; exclusão pelo painel exige o nome para confirmar.');
     if (!confirmNameMatches(data.confirmName, name)) {
       throw new Error(`Nome de confirmação não confere. Digite o nome do personagem: ${name}`);
     }
-    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-    const result = await supabaseAdmin.rpc('admin_delete_sheet', {
-      _actor: context.userId,
-      _sheet_id: data.sheetId,
-      _confirm_name: name,
-      _reason: data.reason,
-    });
+
+    const attempts: AdminAttempt[] = [];
+    const warnings: string[] = [];
     let viaFallback = false;
-    if (result.error) {
-      if (!isMissingFunctionError(result.error)) {
-        throw new Error(`Exclusão não executada: ${result.error.message}`);
-      }
-      // Sem a RPC da 0011, exclui pelo caminho alternativo auditado.
-      viaFallback = true;
-      await fallbackDeleteSheet(supabaseAdmin as unknown as AdminDbClient, {
-        actorId: context.userId,
-        sheetId: data.sheetId,
-        sheetName: name,
-        ownerId: row.owner_id,
-        status: row.status,
-        recordId: row.record_id,
-        reason: data.reason,
+    let deleted = false;
+    const sheetGone = async () => {
+      const remaining = await context.supabase
+        .from('player_character_sheets')
+        .select('id')
+        .eq('id', data.sheetId)
+        .maybeSingle();
+      return !remaining.data;
+    };
+
+    const privileged = await tryPrivilegedClient();
+    if (!privileged.client) {
+      attempts.push({
+        step: 'cliente privilegiado do servidor',
+        ok: false,
+        detail: privileged.error ?? 'indisponível (variáveis do servidor ausentes)',
       });
+    } else {
+      // Caminho 1: RPC atômica da 0011 (corrigida na 0012 para o histórico
+      // de ranking). Qualquer falha cai para a cascata do servidor.
+      try {
+        const result = await privileged.client.rpc('admin_delete_sheet', {
+          _actor: context.userId,
+          _sheet_id: data.sheetId,
+          _confirm_name: name,
+          _reason: data.reason,
+        });
+        if (result.error) {
+          attempts.push({ step: 'RPC admin_delete_sheet (0011/0012)', ok: false, detail: formatDbError(result.error) });
+        } else if (await sheetGone()) {
+          attempts.push({ step: 'RPC admin_delete_sheet (0011/0012)', ok: true, detail: 'ficha apagada e confirmada' });
+          deleted = true;
+        } else {
+          attempts.push({ step: 'RPC admin_delete_sheet (0011/0012)', ok: false, detail: 'retornou sem erro, mas a ficha continua no banco' });
+        }
+      } catch (error) {
+        attempts.push({ step: 'RPC admin_delete_sheet (0011/0012)', ok: false, detail: formatDbError(error) });
+      }
+      // Caminho 2: cascata no servidor (auditoria não-bloqueante, limpeza de
+      // ranking respeitando FKs, delete_nagan_sheet, deletes diretos).
+      if (!deleted) {
+        viaFallback = true;
+        try {
+          const fallback = await fallbackDeleteSheet(privileged.client, {
+            actorId: context.userId,
+            sheetId: data.sheetId,
+            sheetName: name,
+            ownerId: row.owner_id,
+            status: row.status,
+            recordId: row.record_id,
+            reason: data.reason,
+          });
+          attempts.push(...fallback.attempts);
+          warnings.push(...fallback.warnings);
+          deleted = await sheetGone();
+          if (!deleted) {
+            attempts.push({ step: 'confirmação final', ok: false, detail: 'ficha ainda visível após a cascata' });
+          }
+        } catch (error) {
+          attempts.push({ step: 'cascata no servidor', ok: false, detail: formatDbError(error) });
+        }
+      }
     }
-    // Confirma que a ficha sumiu de verdade antes de reportar sucesso.
-    const { data: remaining } = await context.supabase
-      .from('player_character_sheets')
-      .select('id')
-      .eq('id', data.sheetId)
-      .maybeSingle();
-    if (remaining) {
+
+    // Caminho 3: sem cliente privilegiado (ou se ele falhou), apagar o
+    // registro pelo cliente autenticado — a policy de ADM de player_records
+    // permite e a cascata do schema apaga a ficha. Rascunho sem registro não
+    // tem esse caminho (ficha só tem SELECT para authenticated).
+    if (!deleted && row.record_id) {
+      viaFallback = true;
+      try {
+        const direct = await context.supabase.from('player_records').delete().eq('id', row.record_id);
+        if (direct.error) {
+          attempts.push({ step: 'delete do registro (sessão ADM)', ok: false, detail: formatDbError(direct.error) });
+        } else if (await sheetGone()) {
+          attempts.push({
+            step: 'delete do registro (sessão ADM)',
+            ok: true,
+            detail: 'registro apagado; ficha caiu em cascata (participante do ranking, se houver, pode ter ficado órfão)',
+          });
+          warnings.push('Exclusão feita pelo caminho da sessão ADM: confira se sobrou participante órfão no Ranking.');
+          deleted = true;
+        } else {
+          attempts.push({ step: 'delete do registro (sessão ADM)', ok: false, detail: 'registro apagado, mas a ficha continua no banco' });
+        }
+      } catch (error) {
+        attempts.push({ step: 'delete do registro (sessão ADM)', ok: false, detail: formatDbError(error) });
+      }
+    }
+
+    if (!deleted) {
       throw new Error(
-        'A ficha continua no banco após a exclusão. Atualize a lista e tente novamente; se persistir, confira as migrações no Lovable Cloud.',
+        `Exclusão não executada. Tentativas: ${formatAttempts(attempts)}. ` +
+          'Abra o diagnóstico do ADM, tire um print desta mensagem e do painel e envie para análise.',
       );
     }
-    return { ok: true, name, viaFallback };
+    return { ok: true, name, viaFallback, attempts, warnings };
+  });
+
+
+// Diagnóstico do ADM: sem acesso direto ao banco do Lovable Cloud, é este
+// painel que diz a causa quando algo falha — versão do código no servidor,
+// sessão, conexão, presença (sim/não) das variáveis privilegiadas, RPCs e
+// migrações. Nunca devolve valor de segredo, só presença e erros.
+export type AdminDiagnosticCheck = { label: string; ok: boolean; detail: string };
+
+const NIL_UUID = '00000000-0000-0000-0000-000000000000';
+
+// Sonda de existência de RPC chamando com id nulo: as funções ADM verificam
+// sessão/ficha antes de qualquer escrita, então a chamada é segura e o erro
+// classifica a existência (ausente × presente × sem permissão direta).
+export function classifyRpcProbe(error: DbErrorLike): { exists: boolean; detail: string } {
+  if (!error) return { exists: true, detail: 'respondeu sem erro' };
+  if (isMissingFunctionError(error)) return { exists: false, detail: `não existe neste banco (${formatDbError(error)})` };
+  if (error.code === '42501' || /permission denied/i.test(error.message ?? '')) {
+    return { exists: true, detail: `existe, sem execução direta para esta sessão — esperado, quem chama é o servidor (${formatDbError(error)})` };
+  }
+  return { exists: true, detail: `existe e respondeu (${formatDbError(error)})` };
+}
+type DbErrorLike = { code?: string; message?: string } | null | undefined;
+
+export const getAdminDiagnostics = createServerFn({ method: 'GET' })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireAdmin(context);
+    const checks: AdminDiagnosticCheck[] = [];
+    checks.push({ label: 'Versão do código no servidor', ok: true, detail: ADMIN_PANEL_VERSION });
+
+    const role = await context.supabase
+      .from('user_roles')
+      .select('expires_at')
+      .eq('user_id', context.userId)
+      .maybeSingle();
+    const expiresAt = role.data?.expires_at ?? null;
+    const sessionOk = Boolean(expiresAt && new Date(expiresAt).getTime() > Date.now());
+    checks.push({
+      label: 'Sessão ADM',
+      ok: sessionOk,
+      detail: role.error
+        ? `erro ao ler user_roles: ${formatDbError(role.error)}`
+        : sessionOk
+          ? `ativa até ${new Date(expiresAt as string).toLocaleString('pt-BR')}`
+          : 'expirada ou ausente — digite a senha do ADM novamente',
+    });
+
+    const ping = await context.supabase.from('player_character_sheets').select('id').limit(1);
+    checks.push({
+      label: 'Conexão com o banco (sessão do jogador)',
+      ok: !ping.error,
+      detail: ping.error ? formatDbError(ping.error) : 'consulta simples respondeu',
+    });
+
+    const missingEnv = privilegedEnvPresence();
+    checks.push({
+      label: 'Variáveis do servidor privilegiado',
+      ok: missingEnv.length === 0,
+      detail: missingEnv.length
+        ? `ausentes no servidor: ${missingEnv.join(', ')} (só os nomes; confira no Lovable Cloud)`
+        : 'SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY presentes (valores não exibidos)',
+    });
+
+    const privileged = await tryPrivilegedClient();
+    if (privileged.client) {
+      const privilegedPing = await privileged.client.from('player_character_sheets').select('id').limit(1);
+      checks.push({
+        label: 'Cliente privilegiado (service role)',
+        ok: !privilegedPing.error,
+        detail: privilegedPing.error
+          ? `consulta falhou: ${formatDbError(privilegedPing.error)} — a chave pode não ser a service role deste projeto`
+          : 'consulta respondeu com acesso privilegiado',
+      });
+    } else {
+      checks.push({
+        label: 'Cliente privilegiado (service role)',
+        ok: false,
+        detail: privileged.error ?? 'indisponível',
+      });
+    }
+
+    const probeClient: AdminDbClient =
+      privileged.client ?? (context.supabase as unknown as AdminDbClient);
+    const rpcProbes: Array<{ label: string; fn: string; args: Record<string, unknown> }> = [
+      { label: 'RPC admin_delete_sheet (0011/0012)', fn: 'admin_delete_sheet', args: { _actor: context.userId, _sheet_id: NIL_UUID, _confirm_name: '__diagnostico__', _reason: '' } },
+      { label: 'RPC admin_adjust_points (0011)', fn: 'admin_adjust_points', args: { _actor: context.userId, _sheet_id: NIL_UUID, _version: 0, _sheet_version: 0, _request_id: NIL_UUID, _reason: '', _pa_delta: 0, _pt_delta: 0, _state: {}, _sheet: {}, _resources: {}, _details: {} } },
+      { label: 'RPC admin_set_attributes (0011)', fn: 'admin_set_attributes', args: { _actor: context.userId, _sheet_id: NIL_UUID, _sheet_version: 0, _reason: '', _before: {}, _after: {}, _sheet: {}, _resources: {} } },
+      { label: 'RPC delete_nagan_sheet (0002)', fn: 'delete_nagan_sheet', args: { _actor: context.userId, _id: NIL_UUID } },
+      { label: 'RPC commit_nagan_sheet (0002/0003)', fn: 'commit_nagan_sheet', args: { _actor: context.userId, _id: NIL_UUID, _expected_version: 0, _sheet: {}, _status: 'draft', _resources: {} } },
+    ];
+    for (const probe of rpcProbes) {
+      try {
+        const result = await probeClient.rpc(probe.fn, probe.args);
+        const classified = classifyRpcProbe(result.error);
+        checks.push({ label: probe.label, ok: classified.exists, detail: classified.detail });
+      } catch (error) {
+        checks.push({ label: probe.label, ok: false, detail: `chamada falhou: ${formatDbError(error)}` });
+      }
+    }
+
+    const tableProbes: Array<{ label: string; table: string; column: string }> = [
+      { label: 'Migração 0008 (player_item_materials)', table: 'player_item_materials', column: 'id' },
+      { label: 'Migração 0009 (player_special_entities)', table: 'player_special_entities', column: 'id' },
+      { label: 'Migração 0010 (initial_pt_state)', table: 'player_progression', column: 'initial_pt_state' },
+      { label: 'Migração 0011 (player_admin_audit)', table: 'player_admin_audit', column: 'id' },
+      { label: 'Migração 0011 (player_wallet)', table: 'player_wallet', column: 'sheet_id' },
+    ];
+    for (const probe of tableProbes) {
+      const result = await (context.supabase as unknown as AdminDbClient).from(probe.table).select(probe.column).limit(1);
+      checks.push({
+        label: probe.label,
+        ok: !result.error,
+        detail: result.error ? `não detectada: ${formatDbError(result.error)}` : 'presente',
+      });
+    }
+
+    return { version: ADMIN_PANEL_VERSION, serverNow: new Date().toISOString(), checks };
   });
 
 // Feed de rolagens do ADM: quem está com sessão administrativa vê o

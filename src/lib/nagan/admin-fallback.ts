@@ -1,32 +1,56 @@
-// Fallback das ações ADM quando a migração 0011 ainda não foi aplicada no
-// banco (Lovable Cloud): as RPCs admin_adjust_points / admin_set_attributes /
-// admin_delete_sheet não existem e o PostgREST devolve "função não
-// encontrada". Nesse caso o servidor executa o equivalente com o cliente
-// privilegiado (service role), mantendo as mesmas garantias verificáveis:
-// ADM reverificado antes (has_player_admin no chamador + delete_nagan_sheet
-// reverifica no banco), confirmação pelo nome, motivo obrigatório, saldo
-// nunca negativo com guarda de versão, cascata do schema e auditoria
-// gravada ANTES da ação destrutiva. A auditoria vai para player_admin_audit
-// quando a tabela existe; sem a 0011 ela cai em player_ranking_events
-// (leitura só do ADM, sobrevive à exclusão), prefixada com [ADM], para a
-// exclusão nunca acontecer sem registro. Atomicidade de transação única só
-// a RPC da 0011 garante; aqui cada passo é guardado e falhas revertem o
-// registro de auditoria ou o saldo, com erro explícito — nunca sucesso falso.
+// Ações ADM sobre fichas com cascata de caminhos e diagnóstico.
+//
+// Contexto (21/12/2026): o Emanuel relatou que a exclusão pelo ADM ainda não
+// funcionava no site real e pediu motivo opcional. A auditoria do código
+// encontrou bloqueios reais além da migração 0011 ausente:
+//  1. player_ranking_history.participant_id e
+//     player_ranking_notifications.history_id NÃO têm ON DELETE CASCADE
+//     (0005). Apagar o participante do ranking de um personagem já ranqueado
+//     falha com 23503 — tanto no fallback antigo quanto na RPC da 0011.
+//     Correção: limpar notificações → histórico → participante, nessa ordem.
+//  2. A auditoria gravada ANTES bloqueava a ação principal se o insert
+//     falhasse. Agora auditoria é melhor-esforço: falha vira aviso no
+//     retorno, nunca impede excluir/ajustar com o ADM já reverificado.
+//  3. Erros de RPC fora da detecção antiga (0011 parcial gerando 42P01
+//     dentro da função, PGRST203 de overload, 42501, rede) impediam o
+//     fallback. Agora QUALQUER falha da RPC administrativa cai para o
+//     caminho alternativo, que reverifica sessão, nome, saldo e versão —
+//     as garantias não dependem do caminho.
+//  4. Motivo é OPCIONAL em toda ação do ADM (pedido do Emanuel); a auditoria
+//     continua gravando ator, ação, antes/depois e data.
+//
+// Cada tentativa é registrada em `attempts` e devolvida à tela: sucesso só
+// depois de reler o banco e confirmar o efeito; falha total mostra o erro
+// exato de cada tentativa, nunca mensagem genérica nem sucesso falso.
+
+// Marcador de versão visível no painel: o Emanuel confirma qual código está
+// no ar (deploy/cache do Lovable) e o diagnóstico compara tela × servidor.
+export const ADMIN_PANEL_VERSION = 'adm-2026-12-21-sem-motivo-diagnostico';
 
 export type DbError = { code?: string; message?: string } | null | undefined;
 
+export function formatDbError(error: DbError | Error | unknown): string {
+  if (!error) return 'erro desconhecido';
+  if (error instanceof Error) return error.message;
+  const e = error as { code?: string; message?: string };
+  const message = e.message ?? 'erro desconhecido';
+  return e.code ? `[${e.code}] ${message}` : message;
+}
+
 export function isMissingFunctionError(error: DbError): boolean {
   if (!error) return false;
-  if (error.code === 'PGRST202' || error.code === '42883') return true;
+  // PGRST202: função/assinatura fora do schema cache. PGRST203: overload
+  // ambíguo (versão antiga com outra assinatura). 42883: undefined_function.
+  if (error.code === 'PGRST202' || error.code === 'PGRST203' || error.code === '42883') return true;
   const message = error.message ?? '';
-  return /could not find the function|function .* does not exist|schema cache/i.test(message);
+  return /could not find the function|could not choose the best candidate|function .* does not exist/i.test(message);
 }
 
 export function isMissingTableError(error: DbError): boolean {
   if (!error) return false;
   if (error.code === 'PGRST205' || error.code === '42P01') return true;
   const message = error.message ?? '';
-  return /could not find the table|relation .* does not exist|schema cache/i.test(message);
+  return /could not find the table|relation .* does not exist/i.test(message);
 }
 
 // Confirmação de exclusão usável no celular: ignora caixa, espaços extras e
@@ -50,10 +74,16 @@ export type AdminDbClient = {
   rpc: (fn: string, args?: Record<string, unknown>) => PromiseLike<{ data: any; error: DbError }>; // eslint-disable-line @typescript-eslint/no-explicit-any
 };
 
+export type AdminAttempt = { step: string; ok: boolean; detail: string };
+
+export function formatAttempts(attempts: AdminAttempt[]): string {
+  return attempts.map((a) => `${a.ok ? '✓' : '✗'} ${a.step}: ${a.detail}`).join(' · ');
+}
+
 // Reverificação direta no banco (service role) imediatamente antes da ação:
 // se a sessão de 30 min venceu entre a checagem inicial e a gravação, nada
-// é tocado — em especial, o ranking não é removido antes de uma exclusão
-// que seria recusada.
+// é tocado. has_player_admin() NÃO serve aqui: ela usa auth.uid(), que é
+// null com service role e retornaria false sempre.
 export async function assertAdminSession(admin: AdminDbClient, actorId: string): Promise<void> {
   const role = await admin
     .from('user_roles')
@@ -61,7 +91,12 @@ export async function assertAdminSession(admin: AdminDbClient, actorId: string):
     .eq('user_id', actorId)
     .eq('role', 'admin')
     .maybeSingle();
-  if (role.error) throw new Error(`Sessão administrativa não confirmada: ${role.error.message ?? 'erro desconhecido'}`);
+  if (role.error) {
+    throw new Error(
+      `Sessão administrativa não confirmada no banco: ${formatDbError(role.error)}. ` +
+        'Se o erro for de permissão (42501), a chave privilegiada do servidor não é a service role deste projeto.',
+    );
+  }
   const expiresAt = role.data?.expires_at ? new Date(role.data.expires_at).getTime() : 0;
   if (!expiresAt || expiresAt <= Date.now()) {
     throw new Error('Sessão administrativa expirada: digite a senha do ADM novamente para continuar de onde parou.');
@@ -70,58 +105,151 @@ export async function assertAdminSession(admin: AdminDbClient, actorId: string):
 
 export type AuditRef = { table: 'player_admin_audit' | 'player_ranking_events'; id: string };
 
-export async function writeAdminAudit(
+// Auditoria melhor-esforço: tenta player_admin_audit (0011), depois
+// player_ranking_events (0005, leitura só do ADM, sobrevive à exclusão).
+// Falha nas duas NÃO bloqueia a ação principal — volta como aviso para a
+// tela e para o diagnóstico, com o erro exato.
+export async function tryWriteAdminAudit(
   admin: AdminDbClient,
   entry: {
     actorId: string;
     sheetId: string;
     sheetName: string;
     action: string;
-    reason: string;
+    reason?: string | undefined;
     details: Record<string, unknown>;
   },
-): Promise<AuditRef> {
-  const inserted = await admin
-    .from('player_admin_audit')
-    .insert({
-      sheet_id: entry.sheetId,
-      sheet_name: entry.sheetName,
+): Promise<{ ref: AuditRef | null; warning: string | null }> {
+  const reason = entry.reason ?? '';
+  const errors: string[] = [];
+  try {
+    const inserted = await admin
+      .from('player_admin_audit')
+      .insert({
+        sheet_id: entry.sheetId,
+        sheet_name: entry.sheetName,
+        actor_id: entry.actorId,
+        action: entry.action,
+        reason,
+        details: entry.details,
+      })
+      .select('id')
+      .single();
+    if (!inserted.error) return { ref: { table: 'player_admin_audit', id: inserted.data.id }, warning: null };
+    errors.push(`player_admin_audit: ${formatDbError(inserted.error)}`);
+  } catch (error) {
+    errors.push(`player_admin_audit: ${formatDbError(error)}`);
+  }
+  try {
+    const id = crypto.randomUUID();
+    const fallback = await admin.from('player_ranking_events').insert({
+      id,
       actor_id: entry.actorId,
-      action: entry.action,
-      reason: entry.reason,
-      details: entry.details,
-    })
-    .select('id')
-    .single();
-  if (!inserted.error) return { table: 'player_admin_audit', id: inserted.data.id };
-  if (!isMissingTableError(inserted.error)) {
-    throw new Error(`Auditoria não gravada; ação cancelada. (${inserted.error?.message ?? 'erro desconhecido'})`);
+      name: `[ADM] ${entry.action}: ${entry.sheetName}`.slice(0, 200),
+      description: reason,
+      result: JSON.stringify({ sheetId: entry.sheetId, sheetName: entry.sheetName, ...entry.details }),
+      evaluation: [],
+    });
+    if (!fallback.error) return { ref: { table: 'player_ranking_events', id }, warning: null };
+    errors.push(`player_ranking_events: ${formatDbError(fallback.error)}`);
+  } catch (error) {
+    errors.push(`player_ranking_events: ${formatDbError(error)}`);
   }
-  // Sem a tabela da 0011: registro alternativo que sobrevive à exclusão e só
-  // o ADM lê (policy "master events").
-  const id = crypto.randomUUID();
-  const fallback = await admin.from('player_ranking_events').insert({
-    id,
-    actor_id: entry.actorId,
-    name: `[ADM] ${entry.action}: ${entry.sheetName}`.slice(0, 200),
-    description: entry.reason,
-    result: JSON.stringify({ sheetId: entry.sheetId, sheetName: entry.sheetName, ...entry.details }),
-    evaluation: [],
-  });
-  if (fallback.error) {
-    throw new Error(
-      `Auditoria não gravada; ação cancelada. Aplique a migração 0011 no Lovable Cloud. (${fallback.error.message ?? 'erro desconhecido'})`,
-    );
-  }
-  return { table: 'player_ranking_events', id };
+  return {
+    ref: null,
+    warning: `Auditoria não gravada (${errors.join(' · ')}). A ação foi executada mesmo assim, com o ADM reverificado.`,
+  };
+}
+
+// Compatibilidade com chamadores/testes antigos: lança se nenhuma auditoria
+// gravar. O caminho novo usa tryWriteAdminAudit (não-bloqueante).
+export async function writeAdminAudit(
+  admin: AdminDbClient,
+  entry: Parameters<typeof tryWriteAdminAudit>[1],
+): Promise<AuditRef> {
+  const { ref, warning } = await tryWriteAdminAudit(admin, entry);
+  if (!ref) throw new Error(warning ?? 'Auditoria não gravada.');
+  return ref;
 }
 
 export async function removeAdminAudit(admin: AdminDbClient, ref: AuditRef): Promise<void> {
   try {
     await admin.from(ref.table).delete().eq('id', ref.id);
   } catch {
-    // Melhor esforço: a ação principal já falhou e o erro dela é o reportado.
+    // Melhor esforço.
   }
+}
+
+// Remove o participante do ranking do registro respeitando as FKs sem
+// cascata da 0005: notificações → histórico → participante. Melhor-esforço:
+// cada erro entra em attempts e a exclusão da ficha continua (a FK
+// player_ranking.record_id é SET NULL, então participante remanescente não
+// bloqueia apagar o registro — só ficaria órfão, o que o aviso denuncia).
+export async function removeRankingForRecord(
+  admin: AdminDbClient,
+  recordId: string,
+  attempts: AdminAttempt[],
+): Promise<void> {
+  try {
+    const participants = await admin.from('player_ranking').select('id').eq('record_id', recordId);
+    if (participants.error) {
+      attempts.push({ step: 'ranking: consultar participante', ok: false, detail: formatDbError(participants.error) });
+      return;
+    }
+    const rows = (participants.data ?? []) as Array<{ id: string }>;
+    if (!rows.length) {
+      attempts.push({ step: 'ranking', ok: true, detail: 'sem participante vinculado' });
+      return;
+    }
+    for (const participant of rows) {
+      const history = await admin
+        .from('player_ranking_history')
+        .select('id')
+        .eq('participant_id', participant.id);
+      if (history.error) {
+        attempts.push({ step: 'ranking: consultar histórico', ok: false, detail: formatDbError(history.error) });
+      } else {
+        const historyIds = ((history.data ?? []) as Array<{ id: string }>).map((row) => row.id);
+        if (historyIds.length) {
+          const notifications = await admin
+            .from('player_ranking_notifications')
+            .delete()
+            .in('history_id', historyIds);
+          attempts.push({
+            step: 'ranking: apagar notificações',
+            ok: !notifications.error,
+            detail: notifications.error ? formatDbError(notifications.error) : `${historyIds.length} histórico(s)`,
+          });
+          const historyDelete = await admin
+            .from('player_ranking_history')
+            .delete()
+            .eq('participant_id', participant.id);
+          attempts.push({
+            step: 'ranking: apagar histórico',
+            ok: !historyDelete.error,
+            detail: historyDelete.error ? formatDbError(historyDelete.error) : 'ok',
+          });
+        }
+      }
+      const participantDelete = await admin.from('player_ranking').delete().eq('id', participant.id);
+      attempts.push({
+        step: 'ranking: apagar participante',
+        ok: !participantDelete.error,
+        detail: participantDelete.error ? formatDbError(participantDelete.error) : 'ok',
+      });
+    }
+  } catch (error) {
+    attempts.push({ step: 'ranking', ok: false, detail: formatDbError(error) });
+  }
+}
+
+async function sheetStillExists(admin: AdminDbClient, sheetId: string): Promise<boolean> {
+  const remaining = await admin
+    .from('player_character_sheets')
+    .select('id')
+    .eq('id', sheetId)
+    .maybeSingle();
+  return Boolean(remaining.data);
 }
 
 export async function fallbackDeleteSheet(
@@ -133,40 +261,84 @@ export async function fallbackDeleteSheet(
     ownerId: string;
     status: string;
     recordId: string | null;
-    reason: string;
+    reason?: string | undefined;
   },
-): Promise<{ auditTable: AuditRef['table'] }> {
+): Promise<{ auditTable: AuditRef['table'] | null; attempts: AdminAttempt[]; warnings: string[] }> {
+  const attempts: AdminAttempt[] = [];
+  const warnings: string[] = [];
   await assertAdminSession(admin, input.actorId);
-  const audit = await writeAdminAudit(admin, {
+  attempts.push({ step: 'sessão ADM reverificada no banco', ok: true, detail: 'ativa' });
+
+  const audit = await tryWriteAdminAudit(admin, {
     actorId: input.actorId,
     sheetId: input.sheetId,
     sheetName: input.sheetName,
     action: 'delete-sheet',
     reason: input.reason,
-    details: { ownerId: input.ownerId, status: input.status, recordId: input.recordId, fallback: 'sem-migracao-0011' },
+    details: { ownerId: input.ownerId, status: input.status, recordId: input.recordId, fallback: 'cascata-servidor' },
   });
+  attempts.push({
+    step: 'auditoria',
+    ok: Boolean(audit.ref),
+    detail: audit.ref ? `gravada em ${audit.ref.table}` : (audit.warning ?? 'não gravada'),
+  });
+  if (audit.warning) warnings.push(audit.warning);
+
+  if (input.recordId) await removeRankingForRecord(admin, input.recordId, attempts);
+
+  // Caminho 1: delete_nagan_sheet (0002, reverifica dono/ADM por _actor e
+  // apaga registro/ficha com a cascata do schema; Aura/Ego sobrevivem sem
+  // portador por ON DELETE SET NULL).
+  let deleted = false;
   try {
-    if (input.recordId) {
-      const ranking = await admin.from('player_ranking').delete().eq('record_id', input.recordId);
-      if (ranking.error) throw new Error(`Ranking não removido: ${ranking.error.message ?? 'erro desconhecido'}`);
+    const rpc = await admin.rpc('delete_nagan_sheet', { _actor: input.actorId, _id: input.sheetId });
+    if (rpc.error) {
+      attempts.push({ step: 'RPC delete_nagan_sheet', ok: false, detail: formatDbError(rpc.error) });
+    } else if (await sheetStillExists(admin, input.sheetId)) {
+      attempts.push({ step: 'RPC delete_nagan_sheet', ok: false, detail: 'retornou sem erro, mas a ficha continua no banco' });
+    } else {
+      attempts.push({ step: 'RPC delete_nagan_sheet', ok: true, detail: 'ficha apagada e confirmada' });
+      deleted = true;
     }
-    // delete_nagan_sheet existe desde a migração 0002, reverifica o ADM no
-    // banco e apaga registro/ficha com a cascata do schema (itens,
-    // progressão, carteira, históricos e party caem; Aura/Ego sobrevivem
-    // sem portador por ON DELETE SET NULL).
-    const deleted = await admin.rpc('delete_nagan_sheet', { _actor: input.actorId, _id: input.sheetId });
-    if (deleted.error) throw new Error(deleted.error.message ?? 'Exclusão recusada pelo banco.');
-    const remaining = await admin
-      .from('player_character_sheets')
-      .select('id')
-      .eq('id', input.sheetId)
-      .maybeSingle();
-    if (remaining.data) throw new Error('A ficha continua no banco após a exclusão.');
   } catch (error) {
-    await removeAdminAudit(admin, audit);
-    throw error instanceof Error ? error : new Error('Exclusão não executada.');
+    attempts.push({ step: 'RPC delete_nagan_sheet', ok: false, detail: formatDbError(error) });
   }
-  return { auditTable: audit.table };
+
+  // Caminho 2: deletes diretos com o cliente privilegiado. Apagar o registro
+  // cascateia ficha/histórico/progressão/itens/carteira/ações/party;
+  // rascunho sem registro apaga a linha da ficha.
+  if (!deleted) {
+    try {
+      const direct = input.recordId
+        ? await admin.from('player_records').delete().eq('id', input.recordId)
+        : await admin.from('player_character_sheets').delete().eq('id', input.sheetId);
+      if (direct.error) {
+        attempts.push({ step: 'delete direto (service role)', ok: false, detail: formatDbError(direct.error) });
+      } else if (await sheetStillExists(admin, input.sheetId)) {
+        // Registro já não existia ou cascata não alcançou a ficha: tenta a
+        // linha da ficha diretamente.
+        const sheetDelete = await admin.from('player_character_sheets').delete().eq('id', input.sheetId);
+        if (sheetDelete.error) {
+          attempts.push({ step: 'delete direto da ficha', ok: false, detail: formatDbError(sheetDelete.error) });
+        } else if (await sheetStillExists(admin, input.sheetId)) {
+          attempts.push({ step: 'delete direto da ficha', ok: false, detail: 'ficha continua no banco após o delete' });
+        } else {
+          attempts.push({ step: 'delete direto da ficha', ok: true, detail: 'ficha apagada e confirmada' });
+          deleted = true;
+        }
+      } else {
+        attempts.push({ step: 'delete direto (service role)', ok: true, detail: 'ficha apagada e confirmada' });
+        deleted = true;
+      }
+    } catch (error) {
+      attempts.push({ step: 'delete direto (service role)', ok: false, detail: formatDbError(error) });
+    }
+  }
+
+  if (!deleted) {
+    throw new Error(`Exclusão não executada. Tentativas: ${formatAttempts(attempts)}`);
+  }
+  return { auditTable: audit.ref?.table ?? null, attempts, warnings };
 }
 
 export async function fallbackAdjustPoints(
@@ -183,10 +355,12 @@ export async function fallbackAdjustPoints(
     paDelta: number;
     ptDelta: number;
     requestId: string;
-    reason: string;
+    reason?: string | undefined;
     details: Record<string, unknown>;
   },
-): Promise<{ pa: number; pt: number }> {
+): Promise<{ pa: number; pt: number; attempts: AdminAttempt[]; warnings: string[] }> {
+  const attempts: AdminAttempt[] = [];
+  const warnings: string[] = [];
   await assertAdminSession(admin, input.actorId);
   const paAfter = input.paBefore + input.paDelta;
   const ptAfter = input.ptBefore + input.ptDelta;
@@ -197,7 +371,10 @@ export async function fallbackAdjustPoints(
     .select('pa_after,pt_after')
     .eq('request_id', input.requestId)
     .maybeSingle();
-  if (prior.data) return { pa: prior.data.pa_after, pt: prior.data.pt_after };
+  if (prior.data) {
+    attempts.push({ step: 'idempotência', ok: true, detail: 'solicitação já registrada; saldo mantido' });
+    return { pa: prior.data.pa_after, pt: prior.data.pt_after, attempts, warnings };
+  }
 
   // Guarda otimista: só grava se versão e saldos forem os lidos.
   const updated = await admin
@@ -215,15 +392,18 @@ export async function fallbackAdjustPoints(
     .eq('pt', input.ptBefore)
     .select('pa,pt')
     .maybeSingle();
-  if (updated.error) throw new Error(`Ajuste não gravado: ${updated.error.message ?? 'erro desconhecido'}`);
+  if (updated.error) throw new Error(`Ajuste não gravado: ${formatDbError(updated.error)}`);
   if (!updated.data) throw new Error('Ficha alterada em outra janela. Atualize antes de confirmar.');
+  attempts.push({ step: 'saldo gravado com guarda de versão', ok: true, detail: `PA ${paAfter} · PT ${ptAfter}` });
 
+  // Histórico/auditoria não-bloqueantes: o saldo confirmado não é revertido
+  // por falha de registro; o aviso vai para a tela e o diagnóstico.
   const history = await admin.from('player_progression_history').insert({
     sheet_id: input.sheetId,
     request_id: input.requestId,
     actor_id: input.actorId,
     kind: 'admin-adjust',
-    reason: input.reason,
+    reason: input.reason ?? '',
     pa_delta: input.paDelta,
     pt_delta: input.ptDelta,
     pa_after: paAfter,
@@ -231,21 +411,13 @@ export async function fallbackAdjustPoints(
     details: input.details,
   });
   if (history.error) {
-    // Reverte o saldo: sem histórico, o ajuste não fica de pé.
-    await admin
-      .from('player_progression')
-      .update({
-        pa: input.paBefore,
-        pt: input.ptBefore,
-        pa_received: input.paReceived,
-        pt_received: input.ptReceived,
-        version: input.progressionVersion + 2,
-      })
-      .eq('sheet_id', input.sheetId)
-      .eq('version', input.progressionVersion + 1);
-    throw new Error(`Ajuste revertido: histórico não gravado. (${history.error.message ?? 'erro desconhecido'})`);
+    const warning = `Histórico de progressão não gravado (${formatDbError(history.error)}); o saldo foi mantido.`;
+    warnings.push(warning);
+    attempts.push({ step: 'histórico de progressão', ok: false, detail: formatDbError(history.error) });
+  } else {
+    attempts.push({ step: 'histórico de progressão', ok: true, detail: 'gravado' });
   }
-  await writeAdminAudit(admin, {
+  const audit = await tryWriteAdminAudit(admin, {
     actorId: input.actorId,
     sheetId: input.sheetId,
     sheetName: input.sheetName,
@@ -258,10 +430,16 @@ export async function fallbackAdjustPoints(
       ptBefore: input.ptBefore,
       paAfter,
       ptAfter,
-      fallback: 'sem-migracao-0011',
+      fallback: 'cascata-servidor',
     },
-  }).catch(() => undefined); // histórico de progressão já registra ator/motivo/saldos
-  return { pa: paAfter, pt: ptAfter };
+  });
+  attempts.push({
+    step: 'auditoria',
+    ok: Boolean(audit.ref),
+    detail: audit.ref ? `gravada em ${audit.ref.table}` : (audit.warning ?? 'não gravada'),
+  });
+  if (audit.warning) warnings.push(audit.warning);
+  return { pa: paAfter, pt: ptAfter, attempts, warnings };
 }
 
 export async function fallbackSetAttributes(
@@ -276,30 +454,84 @@ export async function fallbackSetAttributes(
     resources: Record<string, unknown>;
     before: Record<string, number>;
     after: Record<string, number>;
-    reason: string;
+    reason?: string | undefined;
   },
-): Promise<void> {
+): Promise<{ attempts: AdminAttempt[]; warnings: string[] }> {
+  const attempts: AdminAttempt[] = [];
+  const warnings: string[] = [];
   await assertAdminSession(admin, input.actorId);
-  const audit = await writeAdminAudit(admin, {
+  const audit = await tryWriteAdminAudit(admin, {
     actorId: input.actorId,
     sheetId: input.sheetId,
     sheetName: input.sheetName,
     action: 'set-attributes',
     reason: input.reason,
-    details: { before: input.before, after: input.after, fallback: 'sem-migracao-0011' },
+    details: { before: input.before, after: input.after, fallback: 'cascata-servidor' },
   });
-  // commit_nagan_sheet (0002) reverifica dono/ADM e versão, grava ficha,
-  // registro e histórico com o ator — mesma base do salvamento comum.
-  const committed = await admin.rpc('commit_nagan_sheet', {
-    _actor: input.actorId,
-    _id: input.sheetId,
-    _expected_version: input.sheetVersion,
-    _sheet: input.sheet,
-    _status: input.status,
-    _resources: input.resources,
+  attempts.push({
+    step: 'auditoria',
+    ok: Boolean(audit.ref),
+    detail: audit.ref ? `gravada em ${audit.ref.table}` : (audit.warning ?? 'não gravada'),
   });
-  if (committed.error) {
-    await removeAdminAudit(admin, audit);
-    throw new Error(`Atributos não gravados: ${committed.error.message ?? 'erro desconhecido'}`);
+  if (audit.warning) warnings.push(audit.warning);
+
+  // Caminho 1: commit_nagan_sheet (0002) reverifica dono/ADM e versão,
+  // grava ficha, registro e histórico com o ator.
+  let committed = false;
+  try {
+    const rpc = await admin.rpc('commit_nagan_sheet', {
+      _actor: input.actorId,
+      _id: input.sheetId,
+      _expected_version: input.sheetVersion,
+      _sheet: input.sheet,
+      _status: input.status,
+      _resources: input.resources,
+    });
+    if (rpc.error) {
+      attempts.push({ step: 'RPC commit_nagan_sheet', ok: false, detail: formatDbError(rpc.error) });
+    } else {
+      attempts.push({ step: 'RPC commit_nagan_sheet', ok: true, detail: 'ficha gravada' });
+      committed = true;
+    }
+  } catch (error) {
+    attempts.push({ step: 'RPC commit_nagan_sheet', ok: false, detail: formatDbError(error) });
   }
+
+  // Caminho 2: update direto guardado pela versão lida. O registro público
+  // (nome/recursos) é sincronizado em melhor-esforço.
+  if (!committed) {
+    try {
+      const direct = await admin
+        .from('player_character_sheets')
+        .update({
+          sheet: input.sheet,
+          status: input.status,
+          version: input.sheetVersion + 1,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', input.sheetId)
+        .eq('version', input.sheetVersion)
+        .select('id,version')
+        .maybeSingle();
+      if (direct.error) {
+        attempts.push({ step: 'update direto da ficha', ok: false, detail: formatDbError(direct.error) });
+      } else if (!direct.data) {
+        attempts.push({
+          step: 'update direto da ficha',
+          ok: false,
+          detail: 'nenhuma linha atualizada (versão divergente: ficha alterada em outra janela)',
+        });
+      } else {
+        attempts.push({ step: 'update direto da ficha', ok: true, detail: `versão ${direct.data.version}` });
+        committed = true;
+      }
+    } catch (error) {
+      attempts.push({ step: 'update direto da ficha', ok: false, detail: formatDbError(error) });
+    }
+  }
+
+  if (!committed) {
+    throw new Error(`Atributos não gravados. Tentativas: ${formatAttempts(attempts)}`);
+  }
+  return { attempts, warnings };
 }
