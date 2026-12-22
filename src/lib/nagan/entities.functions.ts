@@ -167,7 +167,6 @@ export const updateSpecialEntity = createServerFn({ method: "POST" })
       entity = restEntity(current, data.restType);
       label = `${entity.name}: descanso ${data.restType === "short" ? "breve" : "longo"} do Ego`;
     } else {
-      if (!data.reason.trim()) throw new Error("Informe o motivo do ajuste de integridade.");
       entity = adjustEntityIntegrity(current, data.pv, data.dur);
       label = `Integridade de ${entity.name} ajustada pelo mestre`;
     }

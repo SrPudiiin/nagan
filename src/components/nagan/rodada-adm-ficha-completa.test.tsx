@@ -19,12 +19,21 @@ const sheetRow = {
 };
 
 const listAdminSheets = vi.fn(async () => ({
+  version: 'adm-2026-12-21-sem-motivo-diagnostico',
   auditUnavailable: true,
   missingMigrations: ['0011'],
   audit: [],
   sheets: [sheetRow],
 }));
-const adminDeleteSheet = vi.fn(async () => ({ ok: true, name: 'Lina Ventânia', viaFallback: true }));
+const adminDeleteSheet = vi.fn(async () => ({ ok: true, name: 'Lina Ventânia', viaFallback: true, attempts: [], warnings: [] }));
+const getAdminDiagnostics = vi.fn(async () => ({
+  version: 'adm-2026-12-21-sem-motivo-diagnostico',
+  serverNow: new Date().toISOString(),
+  checks: [
+    { label: 'Versão do código no servidor', ok: true, detail: 'adm-2026-12-21-sem-motivo-diagnostico' },
+    { label: 'RPC admin_delete_sheet (0011/0012)', ok: false, detail: 'não existe neste banco ([PGRST202] Could not find the function)' },
+  ],
+}));
 
 vi.mock('@tanstack/react-start', () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock('@/lib/nagan/admin.functions', () => ({
@@ -32,6 +41,7 @@ vi.mock('@/lib/nagan/admin.functions', () => ({
   adminAdjustPoints: vi.fn(),
   adminSetAttributes: vi.fn(),
   adminDeleteSheet: (...args: unknown[]) => adminDeleteSheet(...(args as [])),
+  getAdminDiagnostics: (...args: unknown[]) => getAdminDiagnostics(...(args as [])),
 }));
 vi.mock('@/lib/nagan/queries', () => ({
   naganSheetOptions: (id: string) => ({
@@ -78,7 +88,7 @@ describe('ADM: ficha completa, edição e exclusão pelo painel', () => {
     sessionStorage.clear();
     listAdminSheets.mockClear();
     adminDeleteSheet.mockClear();
-    adminDeleteSheet.mockResolvedValue({ ok: true, name: 'Lina Ventânia', viaFallback: true });
+    adminDeleteSheet.mockResolvedValue({ ok: true, name: 'Lina Ventânia', viaFallback: true, attempts: [], warnings: [] });
   });
 
   it('lista com dono, aviso de migração e botões de ver/editar/excluir', async () => {
@@ -90,6 +100,17 @@ describe('ADM: ficha completa, edição e exclusão pelo painel', () => {
     expect(screen.getByRole('button', { name: /Ver ficha completa/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /PT\/PA e atributos/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Excluir$/ })).toBeTruthy();
+    expect(screen.getByText(/Versão do painel: adm-2026-12-21-sem-motivo-diagnostico/)).toBeTruthy();
+    expect(screen.getByText(/Motivo é opcional/)).toBeTruthy();
+  });
+
+  it('diagnóstico do ADM mostra versão, RPC ausente e último erro', async () => {
+    sessionStorage.setItem('player-adm-last-error', '21/12/2026 — [23503] foreign key');
+    renderAdmin();
+    fireEvent.click(await screen.findByRole('button', { name: /Mostrar diagnóstico/ }));
+    expect(await screen.findByText(/RPC admin_delete_sheet/)).toBeTruthy();
+    expect(screen.getByText(/não existe neste banco/)).toBeTruthy();
+    expect(screen.getByText(/Último erro de ação do ADM:.*23503/)).toBeTruthy();
   });
 
   it('abre a ficha completa dentro do painel e o editor ADM, preservando o lugar', async () => {
@@ -109,19 +130,20 @@ describe('ADM: ficha completa, edição e exclusão pelo painel', () => {
     expect(await screen.findByText(/FICHA COMPLETA ADM sheet-1/)).toBeTruthy();
   });
 
-  it('exclui pela lista com nome normalizado (sem acento/caixa) e motivo', async () => {
+  it('exclui pela lista com nome normalizado (sem acento/caixa) e SEM motivo', async () => {
     renderAdmin();
     fireEvent.click(await screen.findByRole('button', { name: /^Excluir$/ }));
     const confirm = await screen.findByLabelText('Digite o nome do personagem');
     const button = screen.getByRole('button', { name: /Excluir ficha permanentemente/ });
     expect((button as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(confirm, { target: { value: '  lina   ventania ' } });
-    fireEvent.change(screen.getByLabelText('Motivo da exclusão'), { target: { value: 'ficha de teste' } });
+    // Motivo vazio não bloqueia mais (pedido do Emanuel).
+    expect((screen.getByLabelText('Motivo da exclusão') as HTMLInputElement).placeholder).toContain('opcional');
     expect((button as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(button);
     await waitFor(() => expect(adminDeleteSheet).toHaveBeenCalled());
     expect(adminDeleteSheet).toHaveBeenCalledWith({
-      data: { sheetId: 'sheet-1', confirmName: '  lina   ventania ', reason: 'ficha de teste' },
+      data: { sheetId: 'sheet-1', confirmName: '  lina   ventania ', reason: '' },
     });
   });
 
@@ -134,7 +156,6 @@ describe('ADM: ficha completa, edição e exclusão pelo painel', () => {
     fireEvent.change(await screen.findByLabelText('Digite o nome do personagem'), {
       target: { value: 'Lina Ventânia' },
     });
-    fireEvent.change(screen.getByLabelText('Motivo da exclusão'), { target: { value: 'teste' } });
     fireEvent.click(screen.getByRole('button', { name: /Excluir ficha permanentemente/ }));
     await waitFor(() => expect(onSessionExpired).toHaveBeenCalled());
   });

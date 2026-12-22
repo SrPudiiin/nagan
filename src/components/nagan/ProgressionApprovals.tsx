@@ -80,9 +80,9 @@ export function ProgressionApprovals(){
  const [busy,setBusy]=useState(false),[note,setNote]=useState('');
  async function act(fn:()=>Promise<unknown>){setBusy(true);try{await fn();await Promise.all([qc.invalidateQueries({queryKey:['approvals']}),qc.invalidateQueries({queryKey:['progression']}),qc.invalidateQueries({queryKey:['nagan-sheet']})]);toast.success('Solicitação revisada.');}catch(e){toast.error(e instanceof Error?e.message:'Não foi possível revisar.');}finally{setBusy(false);}}
  return <section><h2 className="mb-5 text-xl text-primary">APROVAÇÕES DE PROGRESSÃO</h2>
-  <label className="text-sm">Justificativa da revisão<Input value={note} onChange={e=>setNote(e.target.value)}/></label>
+  <label className="text-sm">Justificativa da revisão (opcional)<Input value={note} onChange={e=>setNote(e.target.value)}/></label>
   {!data.length&&<p className="mt-6 text-muted-foreground">Nenhuma solicitação pendente.</p>}
-  {data.map(r=><ApprovalCard key={r.id} r={r} busy={busy} canReject={Boolean(note.trim())}
+  {data.map(r=><ApprovalCard key={r.id} r={r} busy={busy} canReject
    onApprove={investment=>void act(()=>approve({data:{sheetId:r.sheet_id,requestId:crypto.randomUUID(),reason:note||`Aprovado: ${investment.name}`,approvalId:r.id,investment}}))}
    onReject={()=>void act(()=>reject({data:{id:r.id,note}}))}/>)}
  </section>;

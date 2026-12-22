@@ -7,8 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { attributes } from '@/lib/nagan/rules';
-import { listAdminSheets, adminAdjustPoints, adminSetAttributes, adminDeleteSheet } from '@/lib/nagan/admin.functions';
-import { confirmNameMatches } from '@/lib/nagan/admin-fallback';
+import { listAdminSheets, adminAdjustPoints, adminSetAttributes, adminDeleteSheet, getAdminDiagnostics } from '@/lib/nagan/admin.functions';
+import { ADMIN_PANEL_VERSION, confirmNameMatches } from '@/lib/nagan/admin-fallback';
 import { naganSheetOptions } from '@/lib/nagan/queries';
 import { CharacterSheet } from './CharacterSheet';
 import { CharacterWizard } from './CharacterWizard';
@@ -31,6 +31,7 @@ type AdminSheet = {
 };
 
 const VIEWING_KEY = 'player-adm-viewing-sheet';
+const LAST_ERROR_KEY = 'player-adm-last-error';
 
 class SheetBoundary extends Component<
   { children: ReactNode; onError: (error: Error) => void },
@@ -87,6 +88,16 @@ export function AdminSheets({ onSessionExpired }: { onSessionExpired?: () => voi
   const [targets, setTargets] = useState<Record<string, number>>({});
   const [attributesReason, setAttributesReason] = useState('');
   const [confirmName, setConfirmName] = useState('');
+  const [showDiagnostics, setShowDiagnostics] = useState(false);
+  const [lastError, setLastError] = useState<string | null>(() => {
+    try { return sessionStorage.getItem(LAST_ERROR_KEY); } catch { return null; }
+  });
+  const diagnosticsFn = useServerFn(getAdminDiagnostics);
+  const diagnostics = useQuery({
+    queryKey: ['admin-diagnostics'],
+    queryFn: () => diagnosticsFn(),
+    enabled: showDiagnostics,
+  });
   const [deleteReason, setDeleteReason] = useState('');
 
   useEffect(() => {
@@ -124,7 +135,10 @@ export function AdminSheets({ onSessionExpired }: { onSessionExpired?: () => voi
   };
   const reportError = (error: unknown) => {
     const message = error instanceof Error ? error.message : 'Ação não executada.';
-    toast.error(message);
+    const stamped = `${new Date().toLocaleString('pt-BR')} — ${message}`;
+    setLastError(stamped);
+    try { sessionStorage.setItem(LAST_ERROR_KEY, stamped); } catch { /* só não persiste */ }
+    toast.error(message, { duration: 15000 });
     if (/sessão administrativa expirada/i.test(message)) onSessionExpired?.();
   };
   const mutation = useMutation({
@@ -185,7 +199,7 @@ export function AdminSheets({ onSessionExpired }: { onSessionExpired?: () => voi
             </DialogHeader>
             <p className="text-sm text-destructive">
               Ação irreversível: apaga a ficha, itens, progressão, carteira, histórico,
-              referências de party e ranking. A auditoria da exclusão permanece registrada.
+              referências de party e ranking. A exclusão fica registrada na auditoria do ADM.
               Entidades Aura/Ego vinculadas sobrevivem sem portador.
             </p>
             <label className="text-sm">
@@ -202,10 +216,10 @@ export function AdminSheets({ onSessionExpired }: { onSessionExpired?: () => voi
             <p className="text-xs text-muted-foreground">
               Maiúsculas, acentos e espaços extras não importam — mas o nome precisa estar completo.
             </p>
-            <Input aria-label="Motivo da exclusão" placeholder="Motivo (obrigatório)" value={deleteReason} onChange={(e) => setDeleteReason(e.target.value)} />
+            <Input aria-label="Motivo da exclusão" placeholder="Motivo (opcional)" value={deleteReason} onChange={(e) => setDeleteReason(e.target.value)} />
             <Button
               variant="destructive"
-              disabled={busy || !confirmNameMatches(confirmName, deleteTarget.name) || !deleteReason.trim()}
+              disabled={busy || !confirmNameMatches(confirmName, deleteTarget.name)}
               onClick={() => mutation.mutate(async () => {
                 const deletedId = deleteTarget.id;
                 const result = await deleteSheet({ data: { sheetId: deletedId, confirmName, reason: deleteReason } });
@@ -215,7 +229,8 @@ export function AdminSheets({ onSessionExpired }: { onSessionExpired?: () => voi
                     ? { ...current, sheets: current.sheets.filter((sheet) => sheet.id !== deletedId) }
                     : current,
                 );
-                toast.success(`Ficha ${result.name} excluída.${result.viaFallback ? ' (caminho alternativo sem a migração 0011, com auditoria registrada)' : ''}`);
+                toast.success(`Ficha ${result.name} excluída.${result.viaFallback ? ' (caminho alternativo no servidor)' : ''}`);
+                for (const warning of result.warnings ?? []) toast.warning(warning, { duration: 12000 });
                 setDeleteTarget(null);
                 setSelected(null);
                 if (viewingId === deletedId) {
@@ -271,13 +286,14 @@ export function AdminSheets({ onSessionExpired }: { onSessionExpired?: () => voi
                   Saldo após: PA {selected.pa + paDelta} · PT {selected.pt + ptDelta}
                   {(selected.pa + paDelta < 0 || selected.pt + ptDelta < 0) && <span className="text-destructive"> · saldo negativo não é permitido</span>}
                 </p>
-                <Input className="mt-3" aria-label="Motivo do ajuste de pontos" placeholder="Motivo (obrigatório)" value={pointsReason} onChange={(e) => setPointsReason(e.target.value)} />
+                <Input className="mt-3" aria-label="Motivo do ajuste de pontos" placeholder="Motivo (opcional)" value={pointsReason} onChange={(e) => setPointsReason(e.target.value)} />
                 <Button
                   className="mt-3"
-                  disabled={busy || (!paDelta && !ptDelta) || !pointsReason.trim() || selected.pa + paDelta < 0 || selected.pt + ptDelta < 0}
+                  disabled={busy || (!paDelta && !ptDelta) || selected.pa + paDelta < 0 || selected.pt + ptDelta < 0}
                   onClick={() => mutation.mutate(async () => {
                     const result = await adjustPoints({ data: { sheetId: selected.id, requestId: crypto.randomUUID(), paDelta, ptDelta, reason: pointsReason } });
                     toast.success(`Pontos ajustados: PA ${result.pa} · PT ${result.pt}.`);
+                    for (const warning of result.warnings ?? []) toast.warning(warning, { duration: 12000 });
                     setSelected(null);
                   })}
                 >
@@ -309,12 +325,12 @@ export function AdminSheets({ onSessionExpired }: { onSessionExpired?: () => voi
                     <p className="mt-3 text-xs text-muted-foreground">
                       Teto do sistema: 20. Recursos derivados recalculam sem curar: o máximo muda e o atual é limitado ao novo máximo.
                     </p>
-                    <Input className="mt-3" aria-label="Motivo da edição de atributos" placeholder="Motivo (obrigatório)" value={attributesReason} onChange={(e) => setAttributesReason(e.target.value)} />
+                    <Input className="mt-3" aria-label="Motivo da edição de atributos" placeholder="Motivo (opcional)" value={attributesReason} onChange={(e) => setAttributesReason(e.target.value)} />
                     <Button
                       className="mt-3"
-                      disabled={busy || !attributesReason.trim()}
+                      disabled={busy}
                       onClick={() => mutation.mutate(async () => {
-                        await setAttributes({
+                        const result = await setAttributes({
                           data: {
                             sheetId: selected.id,
                             targets: Object.fromEntries(attributes.map((a) => [a, targets[a] ?? selected.attributes?.[a] ?? 0])) as { FOR: number; AGI: number; VIG: number; INT: number; ESP: number; COR: number },
@@ -322,6 +338,7 @@ export function AdminSheets({ onSessionExpired }: { onSessionExpired?: () => voi
                           },
                         });
                         toast.success('Atributos permanentes atualizados.');
+                        for (const warning of result.warnings ?? []) toast.warning(warning, { duration: 12000 });
                         setSelected(null);
                       })}
                     >
@@ -387,10 +404,16 @@ export function AdminSheets({ onSessionExpired }: { onSessionExpired?: () => voi
   return (
     <section>
       <h2 className="mb-2 text-xl text-primary">FICHAS DOS JOGADORES</h2>
+      <p className="mb-3 font-mono text-[11px] text-muted-foreground">
+        Versão do painel: {ADMIN_PANEL_VERSION}
+        {query.data.version && query.data.version !== ADMIN_PANEL_VERSION
+          ? ` · servidor: ${query.data.version} (divergente: deploy parcial ou cache — recarregue a página)`
+          : ' · servidor na mesma versão'}
+      </p>
       <p className="mb-5 text-sm text-muted-foreground">
         Veja a ficha completa de qualquer personagem, edite, adicione ou remova PT/PA,
         altere atributos permanentes sem gastar pontos e exclua fichas — tudo sem sair do
-        painel. Toda ação exige motivo quando aplicável e fica registrada.
+        painel. Motivo é opcional; toda ação fica registrada com ator, antes/depois e data.
       </p>
       {missing.length > 0 && (
         <div className="mb-5 border border-term-warn/50 p-3 text-sm text-term-warn">
@@ -407,6 +430,40 @@ export function AdminSheets({ onSessionExpired }: { onSessionExpired?: () => voi
           </p>
         </div>
       )}
+      <div className="mb-5 border border-border p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm text-primary">DIAGNÓSTICO DO ADM</h3>
+          <Button variant="outline" size="sm" onClick={() => { setShowDiagnostics(true); void diagnostics.refetch(); }}>
+            {showDiagnostics ? 'Atualizar diagnóstico' : 'Mostrar diagnóstico'}
+          </Button>
+        </div>
+        {showDiagnostics && (
+          diagnostics.isPending ? (
+            <p className="mt-3 text-sm text-muted-foreground">Consultando servidor e banco...</p>
+          ) : diagnostics.isError ? (
+            <p className="mt-3 text-sm text-destructive">
+              Diagnóstico indisponível: {diagnostics.error instanceof Error ? diagnostics.error.message : 'erro desconhecido'}
+              {' '}(se a versão acima não for a mais recente, o código novo ainda não foi publicado pelo Lovable)
+            </p>
+          ) : (
+            <ul className="mt-3 space-y-1 text-xs">
+              {diagnostics.data.checks.map((check) => (
+                <li key={check.label} className={check.ok ? 'text-muted-foreground' : 'text-destructive'}>
+                  {check.ok ? '✓' : '✗'} {check.label}: {check.detail}
+                </li>
+              ))}
+            </ul>
+          )
+        )}
+        {lastError && (
+          <p className="mt-3 border-t border-border pt-3 text-xs text-destructive">
+            Último erro de ação do ADM: {lastError}
+          </p>
+        )}
+        <p className="mt-2 text-xs text-muted-foreground">
+          Se algo falhar, tire um print deste diagnóstico junto com a mensagem de erro e envie para análise.
+        </p>
+      </div>
       <Input aria-label="Buscar ficha" placeholder="Buscar por personagem ou jogador" value={search} onChange={(e) => setSearch(e.target.value)} />
       <p className="my-3 text-xs text-muted-foreground">{sheets.length} fichas</p>
       <div className="space-y-1">
@@ -440,7 +497,7 @@ export function AdminSheets({ onSessionExpired }: { onSessionExpired?: () => voi
           <ul className="space-y-2 text-xs text-muted-foreground">
             {query.data.audit.slice(0, 20).map((entry: Record<string, unknown>) => (
               <li key={String(entry['id'])}>
-                {String(entry['created_at'] ?? '')} · {String(entry['action'])} · {String(entry['sheet_name'])} · {String(entry['reason'] ?? '')}
+                {String(entry['created_at'] ?? '')} · {String(entry['action'])} · {String(entry['sheet_name'])}{entry['reason'] ? ` · ${String(entry['reason'])}` : ''}
               </li>
             ))}
           </ul>
